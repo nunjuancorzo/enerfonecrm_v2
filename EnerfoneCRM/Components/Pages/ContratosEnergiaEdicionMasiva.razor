@@ -204,14 +204,14 @@ else
                                                    @onpaste="@((e) => OnPaste(e, index, "EnTarifaGas"))" maxlength="255" />
                                         </td>
                                         <td>
-                                            <input type="text" class="form-control form-control-sm" @bind="contrato.EnCups" 
+                                            <input type="text" class="form-control form-control-sm" value="@contrato.EnCups"
                                                    @oninput="@((e) => OnCupsInput(e, contrato, nameof(contrato.EnCups)))"
-                                                   @onpaste="@((e) => OnPaste(e, index, "EnCups"))" maxlength="20" />
+                                                   @onpaste="@((e) => OnPaste(e, index, "EnCups"))" />
                                         </td>
                                         <td>
-                                            <input type="text" class="form-control form-control-sm" @bind="contrato.EnCupsGas" 
+                                            <input type="text" class="form-control form-control-sm" value="@contrato.EnCupsGas"
                                                    @oninput="@((e) => OnCupsInput(e, contrato, nameof(contrato.EnCupsGas)))"
-                                                   @onpaste="@((e) => OnPaste(e, index, "EnCupsGas"))" maxlength="20" />
+                                                   @onpaste="@((e) => OnPaste(e, index, "EnCupsGas"))" />
                                         </td>
                                         <td>
                                             <select class="form-control form-control-sm" @bind="contrato.TipoOperacion">
@@ -340,6 +340,7 @@ else
 
 @code {
     private List<Contrato> contratos = new();
+    private Dictionary<int, (string? Luz, string? Gas)> cupsOriginales = new();
     private bool inicializando = true;
     private bool cargando = false;
     private bool guardando = false;
@@ -629,6 +630,7 @@ else
             if (todosLosContratos != null)
             {
                 contratos = todosLosContratos.OrderByDescending(c => c.Id).ToList();
+                cupsOriginales = contratos.ToDictionary(c => c.Id, c => (c.EnCups, c.EnCupsGas));
             }
             else
             {
@@ -1038,8 +1040,8 @@ else
                     }
                     else
                     {
-                        context.Contratos.Update(contrato);
-                        await context.SaveChangesAsync();
+                        if (!await ContratoService.ActualizarAsync(contrato, omitirCalculoComision: true))
+                            throw new InvalidOperationException("No se pudo actualizar el contrato.");
                         actualizados++;
                     }
                 }
@@ -1085,6 +1087,26 @@ else
         {
             var contrato = contratos[i];
             var prefijo = $"Fila {i + 1}";
+
+            cupsOriginales.TryGetValue(contrato.Id, out var original);
+            if (contrato.EnCups != original.Luz)
+            {
+                contrato.EnCups = Cups.Normalizar(contrato.EnCups);
+                if (!Cups.EsValido(contrato.EnCups))
+                {
+                    erroresValidacion.Add($"{prefijo}: CUPS Luz no tiene un formato válido (20 o 22 caracteres).");
+                    esValido = false;
+                }
+            }
+            if (contrato.EnCupsGas != original.Gas)
+            {
+                contrato.EnCupsGas = Cups.Normalizar(contrato.EnCupsGas);
+                if (!Cups.EsValido(contrato.EnCupsGas))
+                {
+                    erroresValidacion.Add($"{prefijo}: CUPS Gas no tiene un formato válido (20 o 22 caracteres).");
+                    esValido = false;
+                }
+            }
 
             // Validación 1: Nombre Cliente obligatorio
             if (string.IsNullOrWhiteSpace(contrato.NombreCliente))
@@ -1142,14 +1164,7 @@ else
 
     private void OnCupsInput(ChangeEventArgs e, Contrato contrato, string propertyName)
     {
-        var value = e.Value?.ToString() ?? "";
-        // Eliminar espacios
-        value = value.Replace(" ", "");
-        // Limitar a 20 caracteres
-        if (value.Length > 20)
-        {
-            value = value.Substring(0, 20);
-        }
+        var value = Cups.Normalizar(e.Value?.ToString()) ?? "";
         
         // Actualizar la propiedad correspondiente
         if (propertyName == nameof(contrato.EnCups))

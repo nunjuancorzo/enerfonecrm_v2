@@ -6,7 +6,20 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Reflection;
+using System.Collections.Generic;
+using EnerfoneCRM.Components.Pages;
+using EnerfoneCRM.Data;
+using EnerfoneCRM.Models;
 using EnerfoneCRM.Services;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.RenderTree;
+using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Fonts.Standard14Fonts;
 using UglyToad.PdfPig.Writer;
@@ -142,6 +155,86 @@ public class FacturaImportacionServiceTests
     }
 
     [Fact]
+    public void FacturaCompletaPermiteComparativaAutomaticaSinRepartirConsumos()
+    {
+        var factura = FacturaImportacionService.AnalizarTexto("Peaje 2.0TD");
+        FacturaImportacionService.IncorporarDatos(factura, new System.Collections.Generic.Dictionary<string, string>
+        {
+            ["tipo_suministro"] = "Luz", ["peaje_luz"] = "2.0TD",
+            ["comercializadora_actual"] = "Comercializadora",
+            ["fecha_inicio"] = "2026-01-01", ["fecha_fin"] = "2026-01-31",
+            ["total_factura"] = "100", ["iva_porcentaje"] = "21", ["impuesto_electricidad_porcentaje"] = "5.11",
+            ["potencia_p1"] = "4.6", ["potencia_p2"] = "4.6",
+            ["consumo_p1"] = "50", ["consumo_p2"] = "0", ["consumo_p3"] = "100"
+        }, "Prueba");
+        Assert.Empty(FacturaImportacionService.ValidarParaComparativaAutomatica(factura));
+        factura.Campos.Single(c => c.Clave == "consumo_p2").Seleccionado = false;
+        Assert.Contains(FacturaImportacionService.ValidarParaComparativaAutomatica(factura), aviso => aviso.Contains("consumos"));
+    }
+
+    [Fact]
+    public void FacturaDeGasRequiereConfirmarUnidadDeTarifas()
+    {
+        var factura = FacturaImportacionService.AnalizarTexto("Peaje RL.2");
+        FacturaImportacionService.IncorporarDatos(factura, new System.Collections.Generic.Dictionary<string, string>
+        {
+            ["tipo_suministro"] = "Gas", ["peaje_gas"] = "RL.2", ["comercializadora_actual"] = "Gas",
+            ["fecha_inicio"] = "2026-01-01", ["fecha_fin"] = "2026-01-31", ["total_factura"] = "100",
+            ["iva_porcentaje"] = "21", ["impuesto_hidrocarburos_kwh"] = "0.00234", ["consumo_total"] = "500"
+        }, "Prueba");
+        var pendientes = FacturaImportacionService.ValidarParaComparativaAutomatica(factura);
+        Assert.Single(pendientes);
+        Assert.Contains("unidad", pendientes[0]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AplicarFacturaCalculaOfertasSoloCuandoLosDatosEstanCompletos(bool completa)
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        using (var context = new ApplicationDbContext(options, 1))
+        {
+            context.TarifasLuz.Add(new TarifaLuz
+            {
+                Id = 1, Empresa = "Empresa", Nombre = "Tarifa", Peaje = "2.0TD", Activa = true,
+                Potencia1 = "0.1", Potencia2 = "0.1", Energia1 = "0.1", Energia2 = "0.1", Energia3 = "0.1"
+            });
+            context.SaveChanges();
+        }
+        var empresa = new EmpresaContext();
+        empresa.Establecer(1);
+        var provider = new ProveedorPrueba(options, empresa);
+        var pagina = new PaginaPrueba();
+        typeof(ComparadorEnergia).GetProperty("TarifaLuzService", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(pagina, new TarifaLuzService(provider));
+        typeof(ComparadorEnergia).GetProperty("ComparadorCalculoService", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(pagina, new ComparadorCalculoService());
+        var factura = FacturaImportacionService.AnalizarTexto("");
+        var datos = new Dictionary<string, string>
+        {
+            ["tipo_suministro"] = "Luz", ["peaje_luz"] = "2.0TD", ["comercializadora_actual"] = "Actual",
+            ["fecha_inicio"] = "2026-01-01", ["fecha_fin"] = "2026-01-31", ["total_factura"] = "100",
+            ["iva_porcentaje"] = "21", ["impuesto_electricidad_porcentaje"] = "5.11",
+            ["potencia_p1"] = "4.6", ["potencia_p2"] = "4.6",
+            ["consumo_p1"] = "50", ["consumo_p2"] = "0", ["consumo_p3"] = "100"
+        };
+        if (!completa) datos.Remove("consumo_p2");
+        FacturaImportacionService.IncorporarDatos(factura, datos, "Prueba");
+        using var renderer = new RendererPrueba();
+        renderer.Adjuntar(pagina);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+            await (Task)typeof(ComparadorEnergia).GetMethod("AplicarFacturaImportadaAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(pagina, new object[] { factura })!);
+        Assert.Equal(completa, (bool)typeof(ComparadorEnergia).GetField("resultadosCalculados", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(pagina)!);
+        if (completa)
+            Assert.Contains("1 ofertas", (string)typeof(ComparadorEnergia).GetField("mensajeExito", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(pagina)!);
+        else
+            Assert.Contains("consumos", (string)typeof(ComparadorEnergia).GetField("mensajeAviso", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(pagina)!);
+        Assert.Empty(renderer.Errores);
+    }
+
+    [Fact]
     public void EnviaPdfComoArchivoYNoComoJpeg()
     {
         var contenido = JsonSerializer.SerializeToElement(OcrService.CrearContenidoDocumento(Encoding.ASCII.GetBytes("%PDF-1.7"), "factura.pdf"));
@@ -229,4 +322,28 @@ public class FacturaImportacionServiceTests
         public int Llamadas { get; private set; }
         public HttpClient CreateClient(string name) { Llamadas++; throw new InvalidOperationException("No debe enviarse la factura a un servicio externo."); }
     }
+
+    private sealed class ProveedorPrueba(DbContextOptions<ApplicationDbContext> options, EmpresaContext empresa)
+        : DbContextProvider(new ConfigurationBuilder().Build(), new HttpContextAccessor(), empresa)
+    {
+        internal override DbContextOptions<ApplicationDbContext> CrearOpciones() => options;
+    }
+
+    private sealed class PaginaPrueba : ComparadorEnergia
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) { }
+        protected override Task OnAfterRenderAsync(bool firstRender) => Task.CompletedTask;
+    }
+
+#pragma warning disable BL0006
+    private sealed class RendererPrueba : Renderer
+    {
+        public RendererPrueba() : base(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance) { }
+        public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
+        public List<Exception> Errores { get; } = new();
+        public void Adjuntar(IComponent component) => AssignRootComponentId(component);
+        protected override void HandleException(Exception exception) => Errores.Add(exception);
+        protected override Task UpdateDisplayAsync(in RenderBatch renderBatch) => Task.CompletedTask;
+    }
+#pragma warning restore BL0006
 }

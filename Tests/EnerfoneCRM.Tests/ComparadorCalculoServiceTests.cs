@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using EnerfoneCRM.Models;
 using EnerfoneCRM.Services;
+using UglyToad.PdfPig;
 using Xunit;
 
 namespace EnerfoneCRM.Tests;
@@ -124,6 +125,13 @@ public class ComparadorCalculoServiceTests
     [InlineData("Gas")]
     public void GeneraPdfParaAmbosSuministros(string suministro)
     {
+        var calculo = suministro == "Gas"
+            ? servicio.CalcularComparativaGas(CrearFacturaGas(), new TarifaGas { TerminoFijoGas = "0.2", TerminoVariableGas = "0.05" })
+            : servicio.CalcularComparativa(new DatosFacturaActual
+            {
+                FechaInicio = new DateOnly(2026, 1, 1), FechaFin = new DateOnly(2026, 1, 31), TotalReportado = 100,
+                PotenciasContratadas = new() { 2, 2, 2, 2, 2, 2 }, Consumos = new() { 10, 10, 10, 10, 10, 10 }
+            }, ComparadorCalculoService.PrepararTarifaLuz(CrearTarifaLuz("3.0TD")));
         var datos = new PdfComparadorService.DatosComparativa
         {
             TipoSuministro = suministro,
@@ -136,12 +144,44 @@ public class ComparadorCalculoServiceTests
                 new PdfComparadorService.OfertaComparativa
                 {
                     Posicion = 1, Empresa = "Compania nueva", NombreTarifa = "Tarifa nueva",
-                    CosteActual = 100, CosteMensual = 75, AhorroMensual = 25, AhorroAnual = 300
+                    CosteActual = 100, CosteMensual = 75, AhorroMensual = 25, AhorroAnual = 300,
+                    Calculo = calculo
                 }
             }
         };
         var pdf = new PdfComparadorService().GenerarComparativaPdf(datos);
         Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));
+        using var documento = PdfDocument.Open(pdf);
+        Assert.Equal(2, documento.NumberOfPages);
+        var portada = documento.GetPage(1).Text;
+        var detalle = documento.GetPage(2).Text;
+        Assert.Contains("FACTURA ORIGINAL", portada);
+        Assert.Contains("OFERTA ELEGIDA", portada);
+        Assert.Contains($"{calculo.Totals.TotalNaturgy:N2}", portada);
+        Assert.Contains($"{calculo.Totals.TotalCurrentReal:N2}", portada);
+        Assert.Contains("ENERGÍA", detalle);
+        Assert.Equal(suministro == "Luz", detalle.Contains("POTENCIA"));
+    }
+
+    [Fact]
+    public void PdfIncluyeUnaComparacionPorOfertaYNoFabricaCalculos()
+    {
+        var calculo = servicio.CalcularComparativaGas(CrearFacturaGas(),
+            new TarifaGas { TerminoFijoGas = "0.2", TerminoVariableGas = "0.05" });
+        var datos = new PdfComparadorService.DatosComparativa
+        {
+            TipoSuministro = "Gas", Ofertas = new()
+            {
+                new() { Empresa = "Primera", Calculo = calculo },
+                new() { Empresa = "Segunda", Calculo = calculo }
+            }
+        };
+        using var documento = PdfDocument.Open(new PdfComparadorService().GenerarComparativaPdf(datos));
+        Assert.Equal(4, documento.NumberOfPages);
+        Assert.Contains("Primera", documento.GetPage(1).Text);
+        Assert.Contains("Segunda", documento.GetPage(3).Text);
+        datos.Ofertas[1].Calculo = null;
+        Assert.Throws<ArgumentException>(() => new PdfComparadorService().GenerarComparativaPdf(datos));
     }
 
     private static TarifaLuz CrearTarifaLuz(string peaje) => new()

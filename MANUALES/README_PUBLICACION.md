@@ -139,6 +139,17 @@ O desde IIS Manager:
 
 Antes de publicar, ejecuta en cada BD:
 
+Para los campos editables de activación y baja, ejecuta primero
+[`MigrarFechaBajaContrato.sql`](../EnerfoneCRM/Data/MigrarFechaBajaContrato.sql)
+en cada base de datos utilizada por la app. El script añade `contratos.fecha_baja`
+sin modificar las fechas existentes y se puede volver a ejecutar.
+Debe aplicarse antes de iniciar esta versión; no se ejecuta automáticamente.
+
+Para admitir CUPS de 22 caracteres, ejecuta también
+[`MigrarLongitudCups.sql`](../EnerfoneCRM/Data/MigrarLongitudCups.sql) en cada
+base de datos antes del despliegue. El script amplía las columnas existentes sin
+reducirlas ni modificar sus datos; no se ejecuta automáticamente.
+
 **Para enerfone_pre:**
 ```sql
 USE enerfone_pre;

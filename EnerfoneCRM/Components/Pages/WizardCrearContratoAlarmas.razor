@@ -84,37 +84,19 @@
                             </div>
                             <div class="card-body">
                                 <div class="row g-3">
-                                                    @if (nuevoCliente.TipoCliente == "Pyme")
-                                                    {
-                                                        <div class="col-md-6">
-                                                            <label class="form-label fw-bold">CIF Empresa <span class="text-danger">*</span></label>
-                                                            <InputText @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="CIF" />
-                                                            <ValidationMessage For="@(() => nuevoCliente.DniCif)" />
-                                                        </div>
-                                                    }
-                                                    else
-                                                    {
-                                                        <div class="col-md-6">
-                                                            <label class="form-label fw-bold">Tipo de documento <span class="text-danger">*</span></label>
-                                                            <InputSelect @bind-Value="nuevoCliente.TipoDocumentoIdentidad" class="form-select">
-                                                                <option value="DNI">DNI</option>
-                                                                <option value="NIE">NIE</option>
-                                                            </InputSelect>
-                                                        </div>
-                                                        <div class="col-md-6">
-                                                            <label class="form-label fw-bold">@nuevoCliente.TipoDocumentoIdentidad <span class="text-danger">*</span></label>
-                                                            <InputText @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="@(nuevoCliente.TipoDocumentoIdentidad == "NIE" ? "X1234567L" : "12345678Z")" />
-                                                            <ValidationMessage For="@(() => nuevoCliente.DniCif)" />
-                                                        </div>
-                                                        @if (nuevoCliente.TipoDocumentoIdentidad == "NIE")
-                                                        {
-                                                            <div class="col-md-6">
-                                                                <label class="form-label fw-bold">Nacionalidad <span class="text-danger">*</span></label>
-                                                                <InputText @bind-Value="nuevoCliente.Nacionalidad" class="form-control" maxlength="100" placeholder="Nacionalidad del cliente" />
-                                                                <ValidationMessage For="@(() => nuevoCliente.Nacionalidad)" />
-                                                            </div>
-                                                        }
-                                                    }
+                                    <div class="col-12">
+                                        <div class="btn-group w-100" role="group">
+                                            <button type="button" class="btn @(modoCrearCliente ? "btn-outline-primary" : "btn-primary")" @onclick="() => modoCrearCliente = false">
+                                                <i class="bi bi-search me-2"></i>Seleccionar Cliente Existente
+                                            </button>
+                                            <button type="button" class="btn @(modoCrearCliente ? "btn-primary" : "btn-outline-primary")" @onclick="() => modoCrearCliente = true">
+                                                <i class="bi bi-plus-circle me-2"></i>Crear Nuevo Cliente
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    @if (!modoCrearCliente)
+                                    {
                                         <div class="col-12">
                                             <label class="form-label fw-bold">Buscar Cliente</label>
                                             <input type="text" class="form-control" @bind="busquedaCliente" @bind:event="oninput" @bind:after="FiltrarClientes" placeholder="Buscar por nombre, DNI/CIF o teléfono..." />
@@ -165,6 +147,7 @@
                                         {
                                             <EditForm Model="nuevoCliente" OnValidSubmit="CrearNuevoCliente">
                                                 <DataAnnotationsValidator />
+                                                <ValidationSummary class="alert alert-danger" />
                                                 <div class="row g-3">
                                                     <div class="col-12">
                                                         <h6 class="border-bottom pb-2"><i class="bi bi-person-badge me-2"></i>Datos Personales</h6>
@@ -182,44 +165,61 @@
                                                         <InputText @bind-Value="nuevoCliente.Nombre" class="form-control" placeholder="Nombre del cliente" />
                                                         <ValidationMessage For="@(() => nuevoCliente.Nombre)" />
                                                     </div>
-                                                    <div class="col-md-6">
-                                                        <label class="form-label fw-bold">
-                                                            @if (nuevoCliente.TipoCliente == "Pyme" || nuevoCliente.TipoCliente == "Autonomo")
-                                                            {
-                                                                <text>CIF Empresa <span class="text-danger">*</span></text>
-                                                            }
-                                                            else
-                                                            {
-                                                                <text>DNI/CIF <span class="text-danger">*</span></text>
-                                                            }
-                                                        </label>
-                                                        <InputText @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="DNI o CIF" />
-                                                        <ValidationMessage For="@(() => nuevoCliente.DniCif)" />
-                                                    </div>
+                                                    @if (nuevoCliente.TipoCliente == "Pyme")
+                                                    {
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-bold">CIF Empresa <span class="text-danger">*</span></label>
+                                                            <InputText @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="CIF" />
+                                                            <ValidationMessage For="@(() => nuevoCliente.DniCif)" />
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-bold">Tipo de documento <span class="text-danger">*</span></label>
+                                                            <InputSelect @bind-Value="nuevoCliente.TipoDocumentoIdentidad" class="form-select">
+                                                                <option value="DNI">DNI</option>
+                                                                <option value="NIE">NIE</option>
+                                                            </InputSelect>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-bold">@nuevoCliente.TipoDocumentoIdentidad <span class="text-danger">*</span></label>
+                                                            <InputText @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="@(nuevoCliente.TipoDocumentoIdentidad == "NIE" ? "X1234567L" : "12345678Z")" />
+                                                            <ValidationMessage For="@(() => nuevoCliente.DniCif)" />
+                                                        </div>
+                                                        @if (nuevoCliente.TipoDocumentoIdentidad == "NIE")
+                                                        {
+                                                            <div class="col-md-6">
+                                                                <label class="form-label fw-bold">Nacionalidad <span class="text-danger">*</span></label>
+                                                                <InputText @bind-Value="nuevoCliente.Nacionalidad" class="form-control" maxlength="100" placeholder="Nacionalidad del cliente" />
+                                                                <ValidationMessage For="@(() => nuevoCliente.Nacionalidad)" />
+                                                            </div>
+                                                        }
+                                                    }
                                                     @if (nuevoCliente.TipoCliente != "Pyme")
                                                     {
                                                         <ImportarDni Modelo="nuevoCliente" OnDatosImportados="StateHasChanged" />
                                                     }
                                                     <div class="col-md-6">
-                                                        <label class="form-label fw-bold">Email</label>
+                                                        <label class="form-label fw-bold">Email <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Email" class="form-control" type="email" placeholder="correo@ejemplo.com" />
                                                     </div>
                                                     <div class="col-md-6">
-                                                        <label class="form-label fw-bold">Teléfono</label>
-                                                        <InputText @bind-Value="nuevoCliente.Telefono" class="form-control" placeholder="Teléfono principal" />
+                                                        <label class="form-label fw-bold">Teléfono <span class="text-danger">*</span></label>
+                                                        <InputText @bind-Value="nuevoCliente.Telefono" @bind-Value:after="nuevoCliente.NormalizarTelefono" class="form-control" placeholder="Teléfono principal" />
                                                     </div>
                                                     @if (nuevoCliente.TipoCliente == "Pyme" || nuevoCliente.TipoCliente == "Autonomo")
                                                     {
                                                         <div class="col-md-6">
-                                                            <label class="form-label fw-bold">Representante</label>
+                                                            <label class="form-label fw-bold">Representante <span class="text-danger">*</span></label>
                                                             <InputText @bind-Value="nuevoCliente.Representante" class="form-control" placeholder="Nombre del representante" />
                                                         </div>
                                                         <div class="col-md-6">
-                                                            <label class="form-label fw-bold">DNI Representante</label>
+                                                            <label class="form-label fw-bold">DNI Representante <span class="text-danger">*</span></label>
                                                             <InputText @bind-Value="nuevoCliente.Dni" class="form-control" placeholder="DNI" />
                                                         </div>
                                                         <div class="col-md-6">
-                                                            <label class="form-label fw-bold">CNAE <small class="text-muted">(Código de Actividad Económica)</small></label>
+                                                            <label class="form-label fw-bold">CNAE <span class="text-danger">*</span> <small class="text-muted">(Código de Actividad Económica)</small></label>
                                                             <InputText @bind-Value="nuevoCliente.Cnae" class="form-control" placeholder="Ej: 4321" />
                                                         </div>
                                                     }
@@ -227,7 +227,7 @@
                                                         <h6 class="border-bottom pb-2"><i class="bi bi-geo-alt me-2"></i>Dirección Fiscal</h6>
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Tipo de Vía</label>
+                                                        <label class="form-label fw-bold">Tipo de Vía <span class="text-danger">*</span></label>
                                                         <InputSelect @bind-Value="nuevoCliente.TipoVia" class="form-select">
                                                             <option value="">-- Seleccionar --</option>
                                                             <option value="CALLE">CALLE</option>
@@ -278,11 +278,11 @@
                                                         </InputSelect>
                                                     </div>
                                                     <div class="col-md-8">
-                                                        <label class="form-label fw-bold">Dirección</label>
+                                                        <label class="form-label fw-bold">Dirección <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Direccion" class="form-control" placeholder="Nombre de la calle" />
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Número</label>
+                                                        <label class="form-label fw-bold">Número <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Numero" class="form-control" placeholder="Nº" />
                                                     </div>
                                                     <div class="col-md-3">
@@ -298,7 +298,7 @@
                                                         <InputText @bind-Value="nuevoCliente.Puerta" class="form-control" placeholder="Pta." />
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Código Postal</label>
+                                                        <label class="form-label fw-bold">Código Postal <span class="text-danger">*</span></label>
                                                         <div class="input-group">
                                                             <SelectorCodigoPostal @bind-Value="nuevoCliente.CodigoPostal" OnSeleccionado="AplicarCodigoPostalCliente" placeholder="CP" maxlength="5" />
                                                         </div>
@@ -308,15 +308,15 @@
                                                         <InputText @bind-Value="nuevoCliente.Aclarador" class="form-control" placeholder="Información adicional" />
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Población</label>
+                                                        <label class="form-label fw-bold">Población <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Poblacion" class="form-control" placeholder="Ciudad/Pueblo" />
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Provincia</label>
+                                                        <label class="form-label fw-bold">Provincia <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Provincia" class="form-control" placeholder="Provincia" />
                                                     </div>
                                                     <div class="col-md-12">
-                                                        <label class="form-label fw-bold">IBAN</label>
+                                                        <label class="form-label fw-bold">IBAN <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Iban" class="form-control" maxlength="24" placeholder="ES00 0000 0000 0000 0000 0000" />
                                                     </div>
                                                     
@@ -327,7 +327,7 @@
                                                         </h6>
                                                     </div>
 
-                                                    @foreach (var tipo in new[] { "DNIParticular", "DNIPyme", "CIFPyme", "EscriturasPyme" })
+                                                    @foreach (var tipo in new[] { "DNIParticular", "DNIPyme", "CIFPyme", "EscriturasPyme" }.Where(nuevoCliente.AdmiteTipoFichero))
                                                     {
                                                         var archivosPendientes = archivosPendientesCliente.ContainsKey(tipo) 
                                                             ? archivosPendientesCliente[tipo] 
@@ -998,7 +998,7 @@
             // Si hay archivos pendientes, guardarlos
             if (archivosPendientesCliente.Any() && nuevoCliente.Id > 0)
             {
-                foreach (var tipoArchivos in archivosPendientesCliente)
+                foreach (var tipoArchivos in archivosPendientesCliente.Where(x => nuevoCliente.AdmiteTipoFichero(x.Key)))
                 {
                     foreach (var archivo in tipoArchivos.Value)
                     {

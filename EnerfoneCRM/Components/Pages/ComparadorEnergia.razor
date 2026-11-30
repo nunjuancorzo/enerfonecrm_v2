@@ -10,6 +10,7 @@
 @inject AuthService AuthService
 @inject PdfComparadorService PdfComparadorService
 @inject ComparadorCalculoService ComparadorCalculoService
+@inject ConfiguracionService ConfiguracionService
 @inject NavigationManager Navigation
 @inject IJSRuntime JSRuntime
 
@@ -1205,6 +1206,8 @@ else
     private string mensajeAviso = string.Empty;
     private List<decimal> preciosPotenciaImportados = new();
     private List<decimal> preciosEnergiaImportados = new();
+    private List<decimal?> preciosPotenciaFactura = new();
+    private List<decimal?> preciosEnergiaFactura = new();
     private decimal? consumoGas;
     private decimal impuestoHidrocarburosGas = 0.00234m;
     private string unidadTerminoFijoGas = string.Empty;
@@ -1277,34 +1280,27 @@ else
         var factorPotencia = unidad == "mes" ? 12m / 365m : unidad == "ano" ? 1m / 365m : 1m;
         preciosPotenciaImportados = Enumerable.Range(1, 6).Select(indice => (NumeroImportado(factura, $"precio_potencia_p{indice}") ?? 0) * factorPotencia).ToList();
         preciosEnergiaImportados = Enumerable.Range(1, 6).Select(indice => NumeroImportado(factura, $"precio_energia_p{indice}") ?? 0).ToList();
+        preciosPotenciaFactura = Enumerable.Range(1, 6).Select(indice => NumeroImportado(factura, $"precio_potencia_p{indice}") * factorPotencia).ToList();
+        preciosEnergiaFactura = Enumerable.Range(1, 6).Select(indice => NumeroImportado(factura, $"precio_energia_p{indice}")).ToList();
         potenciaPunta = potencias[0]; potenciaValle = potencias[1];
         potenciaP1 = potencias[0]; potenciaP2 = potencias[1]; potenciaP3 = potencias[2];
         potenciaP4 = potencias[3]; potenciaP5 = potencias[4]; potenciaP6 = potencias[5];
         consumoPunta = consumos[0]; consumoLlano = consumos[1]; consumoValle = consumos[2];
         consumoP1 = consumos[0]; consumoP2 = consumos[1]; consumoP3 = consumos[2];
         consumoP4 = consumos[3]; consumoP5 = consumos[4]; consumoP6 = consumos[5];
-        precioPotenciaPunta = preciosPotenciaImportados[0]; precioPotenciaValle = preciosPotenciaImportados[1];
-        precioConsumoPunta = preciosEnergiaImportados[0]; precioConsumoLlano = preciosEnergiaImportados[1]; precioConsumoValle = preciosEnergiaImportados[2];
+        precioPotenciaPunta = preciosPotenciaFactura[0]; precioPotenciaValle = preciosPotenciaFactura[1];
+        precioConsumoPunta = preciosEnergiaFactura[0]; precioConsumoLlano = preciosEnergiaFactura[1]; precioConsumoValle = preciosEnergiaFactura[2];
         if (suministro == "Gas") consumoGas = NumeroImportado(factura, "consumo_total");
 
-        mensajeExito = "Datos revisados importados. La comparativa no se ha calculado ni guardado.";
-        var avisos = new List<string>();
-        if (string.IsNullOrEmpty(companiaActual) || string.IsNullOrEmpty(tarifaActual)) avisos.Add("Falta confirmar comercializadora o peaje.");
-        if (!fechaInicioFacturacion.HasValue || !fechaFinFacturacion.HasValue || !totalFacturaActual.HasValue) avisos.Add("Faltan datos de facturación obligatorios.");
-        if (suministro == "Luz")
+        var pendientes = FacturaImportacionService.ValidarParaComparativaAutomatica(factura);
+        if (pendientes.Count > 0)
         {
-            var numeroPotencias = tarifaActual == "2.0TD" ? 2 : 6;
-            var numeroConsumos = tarifaActual == "2.0TD" ? 3 : 6;
-            if (potencias.Take(numeroPotencias).Any(valor => !valor.HasValue) || consumos.Take(numeroConsumos).Any(valor => !valor.HasValue))
-                avisos.Add("Faltan potencias o consumos por periodo. El consumo total no se ha repartido automáticamente.");
+            pasoActual = string.IsNullOrWhiteSpace(factura.Obtener("tipo_suministro")) || string.IsNullOrWhiteSpace(companiaActual) || string.IsNullOrWhiteSpace(tarifaActual) ? 1 : 3;
+            mensajeAviso = "No se puede calcular automáticamente. " + string.Join(" ", pendientes);
+            return;
         }
-        else avisos.Add("Confirma la unidad del término fijo de las tarifas de gas; no se deduce de la factura actual.");
-        if (string.IsNullOrWhiteSpace(factura.Obtener("iva_porcentaje"))) avisos.Add("IVA no identificado: confirma el porcentaje antes de calcular.");
-        if (suministro == "Luz" && string.IsNullOrWhiteSpace(factura.Obtener("impuesto_electricidad_porcentaje")))
-            avisos.Add("Confirma el impuesto eléctrico; no se ha identificado en la factura.");
-        if (suministro == "Gas" && string.IsNullOrWhiteSpace(factura.Obtener("impuesto_hidrocarburos_kwh")))
-            avisos.Add("Confirma el impuesto de hidrocarburos; no se ha identificado en la factura.");
-        mensajeAviso = string.Join(" ", avisos);
+        pasoActual = 3;
+        await CalcularComparativa();
     }
 
     private static decimal? NumeroImportado(FacturaImportada factura, string clave) =>
@@ -1984,7 +1980,8 @@ else
                     PrecioEnergiaPunta = tarifaNaturgyDatos.PreciosEnergia.ElementAtOrDefault(0),
                     PrecioEnergiaLlano = tarifaNaturgyDatos.PreciosEnergia.ElementAtOrDefault(1),
                     PrecioEnergiaValle = tarifaNaturgyDatos.PreciosEnergia.ElementAtOrDefault(2),
-                    TerminoFijoDiario = 0
+                    TerminoFijoDiario = 0,
+                    Calculo = resultado
                 });
             }
 
@@ -2303,7 +2300,8 @@ else
                 CosteActual = resultado.Totals.TotalCurrent * factorMensual,
                 AhorroMensual = resultado.Totals.SavingMonthly,
                 AhorroAnual = resultado.Totals.SavingAnnual,
-                PorcentajeAhorro = resultado.Totals.SavingPercentCurrent
+                PorcentajeAhorro = resultado.Totals.SavingPercentCurrent,
+                Calculo = resultado
             });
         }
         mensajeAviso = "Estimación con precios base; descuentos comerciales, permanencias y servicios adicionales de la tarifa no incluidos.";
@@ -2338,6 +2336,7 @@ else
         
         try
         {
+            var configuracion = await ConfiguracionService.ObtenerConfiguracionAsync();
             // Generar PDF con la factura simulada de esta oferta específica
             var ofertasParaPdf = new List<PdfComparadorService.OfertaComparativa>
             {
@@ -2354,6 +2353,7 @@ else
                     AhorroMensual = comercializadoraSeleccionada.AhorroMensual,
                     AhorroAnual = comercializadoraSeleccionada.AhorroAnual,
                     PorcentajeAhorro = comercializadoraSeleccionada.PorcentajeAhorro,
+                    Calculo = comercializadoraSeleccionada.Calculo,
                     LogoEmpresa = ObtenerLogoComerializadoraBytes(comercializadoraSeleccionada.Empresa)
                 }
             };
@@ -2361,10 +2361,16 @@ else
             var datosComparativa = new PdfComparadorService.DatosComparativa
             {
                 TipoSuministro = tipoSuministro,
+                NombreEmpresa = configuracion?.NombreEmpresa ?? string.Empty,
+                EmailEmpresa = configuracion?.Email ?? string.Empty,
+                TelefonoEmpresa = configuracion?.Telefono ?? string.Empty,
+                LogoEmpresa = ObtenerLogoEmpresa(configuracion?.LogoUrl),
                 FechaInicio = fechaInicioFacturacion,
                 FechaFin = fechaFinFacturacion,
                 Notas = NotasComparativa,
                 PotenciasContratadas = PotenciasParaPdf,
+                PreciosPotenciaActual = PreciosPotenciaParaPdf,
+                PreciosEnergiaActual = PreciosEnergiaParaPdf,
                 Cups = cups,
                 NombreCliente = nombreCliente,
                 EmailCliente = emailCliente,
@@ -2419,6 +2425,8 @@ else
         otrosConceptos = null;
         preciosPotenciaImportados.Clear();
         preciosEnergiaImportados.Clear();
+        preciosPotenciaFactura.Clear();
+        preciosEnergiaFactura.Clear();
         OnTipoTarifaChanged();
         cups = string.Empty;
         companiaActual = string.Empty;
@@ -2460,6 +2468,9 @@ else
         precioConsumoLlano = null;
         consumoValle = null;
         precioConsumoValle = null;
+        potenciaP1 = potenciaP2 = potenciaP3 = potenciaP4 = potenciaP5 = potenciaP6 = null;
+        consumoP1 = consumoP2 = consumoP3 = consumoP4 = consumoP5 = consumoP6 = null;
+        excesoPotencia = excedentes = energiaReactiva = financiacionBonoSocial = null;
         descuentoConsumo = null;
         totalFacturaActual = null;
         vistaActual = "coste";
@@ -2471,9 +2482,26 @@ else
     private string NotasComparativa => mensajeAviso + (tipoSuministro == "Gas"
         ? $" Término fijo de tarifas interpretado en {(unidadTerminoFijoGas == "Mensual" ? "€/mes" : "€/día")}." : string.Empty);
 
+    private static byte[]? ObtenerLogoEmpresa(string? logo)
+    {
+        if (string.IsNullOrWhiteSpace(logo)) return null;
+        if (!logo.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) || !logo.Contains(";base64,", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine("[Comparador] El logo de empresa no está en formato de imagen base64; se usará el nombre de la empresa.");
+            return null;
+        }
+        return Convert.FromBase64String(logo[(logo.IndexOf(',') + 1)..]);
+    }
+
     private List<decimal> PotenciasParaPdf => tipoSuministro == "Gas" ? new()
         : tarifaActual == "2.0TD" ? new() { potenciaPunta ?? 0, potenciaValle ?? 0 }
         : new() { potenciaP1 ?? 0, potenciaP2 ?? 0, potenciaP3 ?? 0, potenciaP4 ?? 0, potenciaP5 ?? 0, potenciaP6 ?? 0 };
+
+    private List<decimal?> PreciosPotenciaParaPdf => tipoSuministro == "Gas" ? new()
+        : tarifaActual == "2.0TD" ? new() { precioPotenciaPunta, precioPotenciaValle } : preciosPotenciaFactura.ToList();
+
+    private List<decimal?> PreciosEnergiaParaPdf => tipoSuministro == "Gas" ? new()
+        : tarifaActual == "2.0TD" ? new() { precioConsumoPunta, precioConsumoLlano, precioConsumoValle } : preciosEnergiaFactura.ToList();
 
     private decimal ConsumoAnualParaPdf
     {
@@ -2493,6 +2521,7 @@ else
     {
         try
         {
+            var configuracion = await ConfiguracionService.ObtenerConfiguracionAsync();
             // Obtener las ofertas seleccionadas
             var ofertasParaPdf = comercializadoras
                 .Select((oferta, index) => new { oferta, posicion = index + 1 })
@@ -2510,6 +2539,7 @@ else
                     AhorroMensual = x.oferta.AhorroMensual,
                     AhorroAnual = x.oferta.AhorroAnual,
                     PorcentajeAhorro = x.oferta.PorcentajeAhorro,
+                    Calculo = x.oferta.Calculo,
                     LogoEmpresa = ObtenerLogoComerializadoraBytes(x.oferta.Empresa)
                 })
                 .ToList();
@@ -2518,10 +2548,16 @@ else
             var datosComparativa = new PdfComparadorService.DatosComparativa
             {
                 TipoSuministro = tipoSuministro,
+                NombreEmpresa = configuracion?.NombreEmpresa ?? string.Empty,
+                EmailEmpresa = configuracion?.Email ?? string.Empty,
+                TelefonoEmpresa = configuracion?.Telefono ?? string.Empty,
+                LogoEmpresa = ObtenerLogoEmpresa(configuracion?.LogoUrl),
                 FechaInicio = fechaInicioFacturacion,
                 FechaFin = fechaFinFacturacion,
                 Notas = NotasComparativa,
                 PotenciasContratadas = PotenciasParaPdf,
+                PreciosPotenciaActual = PreciosPotenciaParaPdf,
+                PreciosEnergiaActual = PreciosEnergiaParaPdf,
                 Cups = cups,
                 NombreCliente = nombreCliente,
                 EmailCliente = emailCliente,
@@ -2652,6 +2688,7 @@ else
         public decimal PrecioEnergiaLlano { get; set; }
         public decimal PrecioEnergiaValle { get; set; }
         public decimal TerminoFijoDiario { get; set; }
+        public ResultadoCalculoComparativa Calculo { get; set; } = new();
     }
 
     private ComparativaIA DatosExplicacion

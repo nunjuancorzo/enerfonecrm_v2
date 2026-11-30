@@ -36,6 +36,9 @@ namespace EnerfoneCRM.Models
         [Column("fecha_activo")]
         public DateTime? FechaActivo { get; set; }
 
+        [Column("fecha_baja")]
+        public DateTime? FechaBaja { get; set; }
+
         [Column("fecha_alta")]
         public DateTime? FechaAlta { get; set; }
 
@@ -123,11 +126,11 @@ namespace EnerfoneCRM.Models
         public string? EnServiciosGas { get; set; }
 
         [Column("en_CUPS")]
-        [MaxLength(20)]
+        [MaxLength(22)]
         public string? EnCups { get; set; }
 
         [Column("en_CUPSGas")]
-        [MaxLength(20)]
+        [MaxLength(22)]
         public string? EnCupsGas { get; set; }
 
         [Column("en_Servicios")]

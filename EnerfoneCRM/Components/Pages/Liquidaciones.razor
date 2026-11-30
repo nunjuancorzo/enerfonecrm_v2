@@ -1690,7 +1690,7 @@ else
             // Obtener TODOS los contratos facturables del sistema
             var todosContratosFacturables = await context.Contratos
                 .Where(c => (c.Tipo == "energia" || c.Tipo == "Energía" || c.Tipo == "telefonia" || c.Tipo == "Telefonía" || c.Tipo == "alarma" || c.Tipo == "Alarma")
-                    && c.Estado == "Act/Facturable")
+                    && c.Estado == "Act/Facturable" && !c.HistoricoLiquidacionId.HasValue)
                 .ToListAsync();
 
             Console.WriteLine($"[LIQUIDACIONES] Total contratos facturables en el sistema: {todosContratosFacturables.Count}");
@@ -1804,7 +1804,7 @@ else
             foreach (var kvp in comisionesPorUsuario.ToList())
             {
                 var decomisiones = await context.Decomisiones
-                    .Where(d => d.UsuarioId == kvp.Key && d.LiquidacionDecomisionId == null)
+                    .Where(d => d.UsuarioId == kvp.Key && d.LiquidacionDecomisionId == null && d.Estado == "Pendiente")
                     .ToListAsync();
                 
                 var totalDecomisiones = decomisiones.Sum(d => d.ImporteDecomision);
@@ -2113,7 +2113,7 @@ else
             // IMPORTANTE: No filtrar por idsContratos porque los contratos dados de baja
             // ya no están en estado "Act/Facturable" pero sus decomisiones deben aparecer
             decomisionesVisibles = await context.Decomisiones
-                .Where(d => d.UsuarioId == usuarioId && d.LiquidacionDecomisionId == null)
+                .Where(d => d.UsuarioId == usuarioId && d.LiquidacionDecomisionId == null && d.Estado == "Pendiente")
                 .ToListAsync();
             
             Console.WriteLine($"Decomisiones pendientes encontradas: {decomisionesVisibles.Count}");
@@ -2241,7 +2241,7 @@ else
                 .AsNoTracking()
                 .Where(c => c.Comercial == usuario.NombreUsuario 
                     && (c.Tipo == "energia" || c.Tipo == "Energía" || c.Tipo == "telefonia" || c.Tipo == "Telefonía" || c.Tipo == "alarma" || c.Tipo == "Alarma")
-                    && c.Estado == "Act/Facturable")
+                    && c.Estado == "Act/Facturable" && !c.HistoricoLiquidacionId.HasValue)
                 .OrderBy(c => c.Tipo)
                 .ThenByDescending(c => c.FechaCreacion)
                 .ToList();
@@ -2283,7 +2283,7 @@ else
             
             // Obtener decomisiones pendientes
             var decomisionesPendientes = await context.Decomisiones
-                .Where(d => d.UsuarioId == usuarioId && d.LiquidacionDecomisionId == null)
+                .Where(d => d.UsuarioId == usuarioId && d.LiquidacionDecomisionId == null && d.Estado == "Pendiente")
                 .ToListAsync();
             var totalDecomisiones = decomisionesPendientes.Sum(d => d.ImporteDecomision);
             
@@ -2644,7 +2644,9 @@ else
             StateHasChanged();
 
             await using var context = DbContextProvider.CreateDbContext();
-            
+            await using var transaccion = context.Database.IsRelational()
+                ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
+                : null;
             var usuarioDb = await context.Usuarios.FindAsync(usuarioId);
             if (usuarioDb == null)
             {
@@ -2667,7 +2669,7 @@ else
             var contratos = await context.Contratos
                 .Where(c => c.Comercial == usuarioDb.NombreUsuario
                     && (c.Tipo == "energia" || c.Tipo == "Energía" || c.Tipo == "telefonia" || c.Tipo == "Telefonía" || c.Tipo == "alarma" || c.Tipo == "Alarma")
-                    && c.Estado == "Act/Facturable")
+                    && c.Estado == "Act/Facturable" && !c.HistoricoLiquidacionId.HasValue)
                 .ToListAsync();
 
             if (!contratos.Any())
@@ -2688,7 +2690,7 @@ else
             
             // Obtener decomisiones pendientes del usuario (no asignadas a ninguna liquidación)
             var decomisionesPendientes = await context.Decomisiones
-                .Where(d => d.UsuarioId == usuarioId && d.LiquidacionDecomisionId == null)
+                .Where(d => d.UsuarioId == usuarioId && d.LiquidacionDecomisionId == null && d.Estado == "Pendiente")
                 .ToListAsync();
             
             var totalDecomisiones = decomisionesPendientes.Sum(d => d.ImporteDecomision);
@@ -2724,8 +2726,7 @@ else
             
             Console.WriteLine($"[LIQUIDACIONES] Total base: {totalComisionesBase}€, Comisión colaborador: {totalComisionesColaborador}€, Decomisiones: {totalDecomisiones}€");
 
-            // Guardar en el histórico (excepto si es superadmin)
-            if (AuthService.UsuarioActual?.NombreUsuario != "superadmin")
+            // Toda liquidación necesita un histórico para poder gestionar futuras bajas.
             {
                 // ===== CREAR SOLO LA LIQUIDACIÓN DEL COLABORADOR EN ESTADO "PENDIENTE" =====
                 // Las liquidaciones de la jerarquía se crearán cuando el colaborador acepte su liquidación
@@ -2782,6 +2783,8 @@ else
                     {
                         HistoricoLiquidacionId = liquidacionId,
                         ContratoId = contrato.Id,
+                        TipoContrato = contrato.Tipo,
+                        ColaboradorId = usuarioDb.Id,
                         ComisionColaborador = detalle.ComisionColaborador,
                         ComisionGestor = 0, // Se creará cuando el gestor tenga su liquidación
                         ComisionJefeVentas = 0,
@@ -2815,17 +2818,7 @@ else
                 Console.WriteLine($"[LIQUIDACIONES] La jerarquía se creará cuando el colaborador acepte su liquidación");
                 Console.WriteLine($"[LIQUIDACIONES] ==========================================");
             }
-            else
-            {
-                // Cambiar el estado de todos los contratos a Liquidado (superadmin sin histórico)
-                foreach (var contrato in contratos)
-                {
-                    contrato.Estado = "Liquidado";
-                }
-                
-                await context.SaveChangesAsync();
-                Console.WriteLine($"[Liquidaciones] SUPERADMIN - Histórico NO registrado (modo invisible)");
-            }
+            if (transaccion != null) await transaccion.CommitAsync();
 
             // Recargar la lista de usuarios con contratos
             await CargarUsuariosConContratos();
@@ -2864,6 +2857,9 @@ else
             Console.WriteLine($"[LIQUIDACIONES] Liquidación ID: {liquidacionId}");
             
             await using var context = DbContextProvider.CreateDbContext();
+            await using var transaccion = context.Database.IsRelational()
+                ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
+                : null;
             
             // Buscar la liquidación pendiente
             var liquidacionColaborador = await context.HistoricoLiquidaciones
@@ -2907,23 +2903,11 @@ else
             await context.SaveChangesAsync();
             
             // ===== GENERAR LIQUIDACIONES PENDIENTES PARA ROLES ADICIONALES =====
-            try
-            {
-                var liquidacionesGeneradas = await LiquidacionService.GenerarLiquidacionesRolesAdicionalesAsync(liquidacionId);
-                
-                if (liquidacionesGeneradas)
-                {
-                    mensajeExito = $"Liquidación aceptada exitosamente para {usuarioDb.NombreUsuario}. Se han generado liquidaciones pendientes para los roles adicionales.";
-                }
-                else
-                {
-                    mensajeExito = $"Liquidación aceptada exitosamente para {usuarioDb.NombreUsuario}. No se generaron liquidaciones adicionales (verifica los logs del servidor).";
-                }
-            }
-            catch (Exception exLiquidacion)
-            {
-                mensajeExito = $"Liquidación aceptada exitosamente para {usuarioDb.NombreUsuario}. Error al generar liquidaciones adicionales: {exLiquidacion.Message}";
-            }
+            var liquidacionesGeneradas = await LiquidacionService.GenerarLiquidacionesRolesAdicionalesAsync(liquidacionId, context);
+            if (transaccion != null) await transaccion.CommitAsync();
+            mensajeExito = liquidacionesGeneradas
+                ? $"Liquidación aceptada para {usuarioDb.NombreUsuario}. Se han generado liquidaciones para los roles adicionales."
+                : $"Liquidación aceptada para {usuarioDb.NombreUsuario}. No hay comisiones adicionales que liquidar.";
             
             // Recargar datos
             await CargarUsuariosConContratos();
@@ -4237,7 +4221,8 @@ else
             // Cambiar el estado de los contratos a Act/Facturable y limpiar vínculo
             foreach (var contrato in contratos)
             {
-                contrato.Estado = "Act/Facturable";
+                if (contrato.Estado != "Baja")
+                    contrato.Estado = "Act/Facturable";
                 contrato.HistoricoLiquidacionId = null;
             }
 
@@ -4344,7 +4329,7 @@ else
                 .Concat(liquidacionesEnIncidencia)
                 .Concat(liquidacionesAceptadas)
                 .Concat(liquidacionesLiquidadas)
-                .Where(l => !l.TotalComisiones.HasValue || l.TotalComisiones == 0)
+                .Where(l => !l.TotalComisiones.HasValue)
                 .ToList();
             
             foreach (var liq in todasLiquidaciones)
@@ -4440,6 +4425,9 @@ else
         try
         {
             await using var context = DbContextProvider.CreateDbContext();
+            await using var transaccion = context.Database.IsRelational()
+                ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
+                : null;
             var liquidacion = await context.HistoricoLiquidaciones.FindAsync(liquidacionId);
             
             if (liquidacion == null)
@@ -4458,6 +4446,12 @@ else
             {
                 mensajeError = "No tienes permisos para aceptar esta liquidación";
                 Console.WriteLine($"[LIQUIDACIONES] Usuario {usuarioActual?.NombreUsuario} intentó aceptar liquidación sin permisos");
+                return;
+            }
+
+            if (liquidacion.Estado is not ("Pendiente" or "En incidencia"))
+            {
+                mensajeError = "Esta liquidación ya no está pendiente de aceptación. Actualiza la lista.";
                 return;
             }
             
@@ -4490,13 +4484,16 @@ else
                 
                 if (contratos.Any())
                 {
-                    // Contar contratos por tipo
-                    var contratosEnergia = contratos.Count(c => c.Tipo == "energia" || c.Tipo == "Energía");
-                    var contratosTelefonia = contratos.Count(c => c.Tipo == "telefonia" || c.Tipo == "Telefonía");
-                    var contratosAlarmas = contratos.Count(c => c.Tipo == "alarma" || c.Tipo == "Alarma");
-                    
                     // Calcular comisiones para toda la jerarquía
                     var usuariosConComision = new Dictionary<int, (Usuario usuario, decimal totalComision)>();
+                    var detallesPorUsuario = new Dictionary<int, List<DetalleComisionLiquidacion>>();
+
+                    void AgregarDetalle(int usuarioId, DetalleComisionLiquidacion detalle)
+                    {
+                        if (!detallesPorUsuario.TryGetValue(usuarioId, out var lista))
+                            detallesPorUsuario[usuarioId] = lista = new();
+                        lista.Add(detalle);
+                    }
                     
                     foreach (var contrato in contratos)
                     {
@@ -4514,6 +4511,7 @@ else
                                 }
                                 var actual = usuariosConComision[gestor.Id];
                                 usuariosConComision[gestor.Id] = (actual.usuario, actual.totalComision + detalleComision.ComisionGestor.Value);
+                                AgregarDetalle(gestor.Id, detalleComision);
                             }
                         }
                         
@@ -4529,6 +4527,7 @@ else
                                 }
                                 var actual = usuariosConComision[jefeVentas.Id];
                                 usuariosConComision[jefeVentas.Id] = (actual.usuario, actual.totalComision + detalleComision.ComisionJefeVentas.Value);
+                                AgregarDetalle(jefeVentas.Id, detalleComision);
                             }
                         }
                         
@@ -4544,6 +4543,7 @@ else
                                 }
                                 var actual = usuariosConComision[director.Id];
                                 usuariosConComision[director.Id] = (actual.usuario, actual.totalComision + detalleComision.ComisionDirectorComercial.Value);
+                                AgregarDetalle(director.Id, detalleComision);
                             }
                         }
                         
@@ -4559,6 +4559,7 @@ else
                                 }
                                 var actual = usuariosConComision[admin.Id];
                                 usuariosConComision[admin.Id] = (actual.usuario, actual.totalComision + detalleComision.ComisionAdministrador);
+                                AgregarDetalle(admin.Id, detalleComision);
                             }
                         }
                     }
@@ -4568,16 +4569,17 @@ else
                     {
                         var usuarioLiq = kvp.Value.usuario;
                         var totalComision = kvp.Value.totalComision;
+                        var detallesUsuario = detallesPorUsuario[usuarioLiq.Id];
                         
                         var historicoJerarquia = new HistoricoLiquidacion
                         {
                             UsuarioId = usuarioLiq.Id,
                             UsuarioNombre = usuarioLiq.NombreUsuario,
                             UsuarioEmail = usuarioLiq.Email,
-                            CantidadContratos = contratos.Count,
-                            ContratosEnergia = contratosEnergia,
-                            ContratosTelefonia = contratosTelefonia,
-                            ContratosAlarmas = contratosAlarmas,
+                            CantidadContratos = detallesUsuario.Count,
+                            ContratosEnergia = detallesUsuario.Count(d => d.TipoContrato?.ToLowerInvariant() is "energia" or "energía"),
+                            ContratosTelefonia = detallesUsuario.Count(d => d.TipoContrato?.ToLowerInvariant() is "telefonia" or "telefonía"),
+                            ContratosAlarmas = detallesUsuario.Count(d => d.TipoContrato?.ToLowerInvariant() is "alarma" or "alarmas"),
                             FechaAprobacion = DateTime.Now,
                             AprobadoPorId = liquidacion.UsuarioId,
                             AprobadoPorNombre = liquidacion.UsuarioNombre,
@@ -4587,6 +4589,34 @@ else
                         };
                         
                         context.HistoricoLiquidaciones.Add(historicoJerarquia);
+                        await context.SaveChangesAsync();
+
+                        foreach (var detalle in detallesUsuario)
+                        {
+                            context.DetallesComisionLiquidacion.Add(new DetalleComisionLiquidacion
+                            {
+                                HistoricoLiquidacionId = historicoJerarquia.Id,
+                                ContratoId = detalle.ContratoId,
+                                TipoContrato = detalle.TipoContrato,
+                                ComisionBase = detalle.ComisionBase,
+                                ColaboradorId = detalle.ColaboradorId,
+                                ComisionColaborador = detalle.ComisionColaborador,
+                                GestorId = detalle.GestorId,
+                                ComisionGestor = detalle.ComisionGestor,
+                                JefeVentasId = detalle.JefeVentasId,
+                                ComisionJefeVentas = detalle.ComisionJefeVentas,
+                                DirectorComercialId = detalle.DirectorComercialId,
+                                ComisionDirectorComercial = detalle.ComisionDirectorComercial,
+                                AdministradorId = detalle.AdministradorId,
+                                ComisionAdministrador = detalle.ComisionAdministrador
+                            });
+                        }
+                        var decomisiones = await context.Decomisiones
+                            .Where(d => d.UsuarioId == usuarioLiq.Id && d.Estado == "Pendiente" && d.LiquidacionDecomisionId == null)
+                            .ToListAsync();
+                        historicoJerarquia.TotalComisiones -= decomisiones.Sum(d => d.ImporteDecomision);
+                        foreach (var decomision in decomisiones)
+                            decomision.LiquidacionDecomisionId = historicoJerarquia.Id;
                         await context.SaveChangesAsync();
                         
                         Console.WriteLine($"[LIQUIDACIONES] Creada liquidación {historicoJerarquia.Id} para {usuarioLiq.NombreUsuario} (Rol: {usuarioLiq.Rol}): {totalComision:N2}€ - Estado: Pendiente");
@@ -4598,6 +4628,8 @@ else
                     Console.WriteLine($"[LIQUIDACIONES] ============================================");
                 }
             }
+
+            if (transaccion != null) await transaccion.CommitAsync();
             
             await CargarLiquidacionesPorEstado();
             
@@ -4649,7 +4681,8 @@ else
                 
                 foreach (var contrato in contratos)
                 {
-                    contrato.Estado = "Liquidado";
+                    if (contrato.Estado != "Baja")
+                        contrato.Estado = "Liquidado";
                 }
                 
                 Console.WriteLine($"[LIQUIDACIONES] Cambiados {contratos.Count} contratos de Act/Facturable a Liquidado");
@@ -4688,6 +4721,12 @@ else
                 mensajeError = "Liquidación no encontrada";
                 return;
             }
+
+            if (await context.Decomisiones.AnyAsync(d => d.LiquidacionOriginalId == liquidacionId && d.Estado != "Cancelada"))
+            {
+                mensajeError = "Esta liquidación tiene decomisiones por bajas. Revísalas antes de revertirla.";
+                return;
+            }
             
             Console.WriteLine($"[LIQUIDACIONES] ===== VOLVIENDO A ESTADO ACEPTADA =====");
             Console.WriteLine($"[LIQUIDACIONES] Liquidación ID: {liquidacionId}");
@@ -4706,7 +4745,8 @@ else
                 
                 foreach (var contrato in contratos)
                 {
-                    contrato.Estado = "Act/Facturable";
+                    if (contrato.Estado == "Liquidado")
+                        contrato.Estado = "Act/Facturable";
                 }
                 
                 Console.WriteLine($"[LIQUIDACIONES] Revertidos {contratos.Count} contratos de Liquidado a Act/Facturable");
@@ -4928,8 +4968,8 @@ else
 
     private decimal? ObtenerImporteDecomision(int contratoId)
     {
-        var decomision = decomisionesVisibles.FirstOrDefault(d => d.ContratoId == contratoId);
-        return decomision?.ImporteDecomision;
+        var decomisiones = decomisionesVisibles.Where(d => d.ContratoId == contratoId).ToList();
+        return decomisiones.Count == 0 ? null : decomisiones.Sum(d => d.ImporteDecomision);
     }
 
     /// <summary>

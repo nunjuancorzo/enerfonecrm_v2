@@ -204,6 +204,11 @@ public class OptimeFirmaService
         if (solicitud == null) return new(false, "Solicitud no encontrada.");
         if (string.IsNullOrWhiteSpace(solicitud.Email) || !new EmailAddressAttribute().IsValid(solicitud.Email))
             return new(false, "La solicitud no tiene un email válido.");
+        if (await context.OptimeFirmas.AnyAsync(f =>
+                f.SolicitudId == solicitudId &&
+                f.TipoDocumento == tipo &&
+                f.Estado == EstadoSolicitudFirma.Firmado))
+            return new(false, "El documento ya está firmado y no se puede reenviar.");
 
         byte[] original;
         try
@@ -288,7 +293,9 @@ public class OptimeFirmaService
 
         return firmas
             .GroupBy(f => f.TipoDocumento)
-            .Select(g => g.OrderByDescending(f => f.FechaCreacionUtc).First())
+            .Select(g => g.OrderByDescending(f => f.Estado == EstadoSolicitudFirma.Firmado)
+                .ThenByDescending(f => f.FechaCreacionUtc)
+                .First())
             .ToList();
     }
 

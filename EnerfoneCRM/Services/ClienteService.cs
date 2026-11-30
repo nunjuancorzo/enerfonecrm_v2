@@ -1,6 +1,7 @@
 using EnerfoneCRM.Data;
 using EnerfoneCRM.Models;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 
 namespace EnerfoneCRM.Services;
 
@@ -75,6 +76,8 @@ public class ClienteService
 
     public async Task<(bool exito, string mensaje)> CrearAsync(Cliente cliente)
     {
+        var errores = Validar(cliente);
+        if (errores.Count > 0) return (false, string.Join(" ", errores.Select(error => error.ErrorMessage)));
         try
         {
             await using var context = _dbContextProvider.CreateDbContext();
@@ -104,6 +107,8 @@ public class ClienteService
 
     public async Task<(bool exito, string mensaje)> ActualizarAsync(Cliente cliente)
     {
+        var errores = Validar(cliente);
+        if (errores.Count > 0) return (false, string.Join(" ", errores.Select(error => error.ErrorMessage)));
         try
         {
             await using var context = _dbContextProvider.CreateDbContext();
@@ -117,6 +122,7 @@ public class ClienteService
                 {
                     return (false, "Ya existe otro cliente con este DNI");
                 }
+
             }
 
             context.Clientes.Update(cliente);
@@ -128,6 +134,14 @@ public class ClienteService
             var errorMsg = ex.InnerException?.Message ?? ex.Message;
             return (false, $"Error al actualizar el cliente: {errorMsg}");
         }
+    }
+
+    private static List<ValidationResult> Validar(Cliente cliente)
+    {
+        cliente.NormalizarTelefono();
+        var errores = new List<ValidationResult>();
+        Validator.TryValidateObject(cliente, new ValidationContext(cliente), errores, validateAllProperties: true);
+        return errores;
     }
 
     public async Task<(bool exito, string mensaje)> EliminarAsync(int id)

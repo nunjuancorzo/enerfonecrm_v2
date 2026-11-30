@@ -110,6 +110,7 @@ namespace EnerfoneCRM.Services
                     COALESCE(c.titular_iban_nombre, '') as titular_iban_nombre,
                     COALESCE(c.titular_iban_numero, '') as titular_iban_numero,
                     c.fecha_activo,
+                    c.fecha_baja,
                     c.fecha_alta,
                     COALESCE(c.operadora_tel, '') as operadora_tel,
                     COALESCE(c.fijo_tel, '') as fijo_tel,
@@ -729,14 +730,48 @@ namespace EnerfoneCRM.Services
             return contrato;
         }
 
+        public async Task<bool> CambiarEstadoAsync(CambioEstadoContrato cambio, string estado)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(estado);
+            var error = cambio.Validar(estado);
+            if (error != null) throw new ArgumentException(error, nameof(cambio));
+
+            var contrato = await ObtenerPorIdAsync(cambio.ContratoId);
+            if (contrato == null) return false;
+
+            contrato.Estado = estado;
+            if (estado == "Activo")
+                contrato.FechaActivo = cambio.FechaActivacion;
+            else if (estado == "Baja")
+                contrato.FechaBaja = cambio.FechaBaja;
+            else if (estado == "Act/Facturable")
+                contrato.Comision = cambio.Comision;
+
+            return await ActualizarAsync(contrato, omitirCalculoComision: estado == "Act/Facturable");
+        }
+
         public async Task<bool> ActualizarAsync(Contrato contrato, bool omitirCalculoComision = false)
         {
             try
             {
                 await using var context = _dbContextProvider.CreateDbContext();
+                await using var transaccion = contrato.Estado == "Baja" && context.Database.IsRelational()
+                    ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
+                    : null;
                 // Obtener el contrato existente
                 var contratoExistente = await context.Contratos.FindAsync(contrato.Id);
                 if (contratoExistente == null) return false;
+
+                contrato.HistoricoLiquidacionId = contratoExistente.HistoricoLiquidacionId;
+                if (contratoExistente.Estado == "Baja" && contrato.Estado != "Baja" &&
+                    await context.Decomisiones.AnyAsync(d => d.ContratoId == contrato.Id && d.Estado != "Cancelada"))
+                    throw new BajaLiquidacionException("El contrato tiene decomisiones registradas. Revísenlas antes de cambiar su estado de Baja.");
+
+                if (contrato.Estado == "Baja" && contratoExistente.Estado != "Baja")
+                {
+                    await GestionBajaLiquidacion.AplicarAsync(context, contratoExistente, contrato);
+                    contrato.Comision = contratoExistente.Comision;
+                }
 
                 // Preservar la fecha de creación original
                 var fechaCreacionOriginal = contratoExistente.FechaCreacion;
@@ -747,7 +782,7 @@ namespace EnerfoneCRM.Services
 
                 // Calcular comisión basada en el porcentaje del usuario
                 // SOLO si no se solicita omitir el cálculo (ej: cuando se edita desde liquidaciones)
-                if (!omitirCalculoComision)
+                if (!omitirCalculoComision && contrato.Estado != "Baja")
                 {
                     await CalcularYAsignarComisionAsync(contrato, context);
                 }
@@ -783,9 +818,14 @@ namespace EnerfoneCRM.Services
                 Console.WriteLine($"[VERIFICACIÓN POST-SetValues] AltaNuevaLinea1Tel: {contratoExistente.AltaNuevaLinea1Tel}");
                 
                 await context.SaveChangesAsync();
+                if (transaccion != null) await transaccion.CommitAsync();
                 
                 Console.WriteLine("Contrato actualizado exitosamente");
                 return true;
+            }
+            catch (BajaLiquidacionException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -1080,49 +1120,19 @@ namespace EnerfoneCRM.Services
             DateTime? fechaBaja = null,
             string? observaciones = null)
         {
-            await using var context = _dbContextProvider.CreateDbContext();
-
-            var contrato = await context.Contratos.FindAsync(contratoId);
+            var contrato = await ObtenerPorIdAsync(contratoId);
             if (contrato == null)
                 return (false, null);
 
-            fechaBaja ??= DateTime.Now;
-
-            // Verificar si requiere decomisión
-            var (requierePenalizacion, diasPenalizacion, tipoPenalizacion) = 
-                await comisionService.VerificarPenalizacionAsync(contrato, fechaBaja);
-
-            Decomision? decomision = null;
-
-            if (requierePenalizacion)
-            {
-                // Buscar el usuario que registró el contrato
-                var usuario = await context.Usuarios
-                    .FirstOrDefaultAsync(u => u.NombreUsuario == contrato.Comercial);
-
-                if (usuario != null)
-                {
-                    // Crear la decomisión (liquidación null si aún no se ha liquidado)
-                    decomision = await comisionService.CrearDecomisionAsync(
-                        contrato,
-                        usuario,
-                        fechaBaja.Value,
-                        contrato.HistoricoLiquidacionId,  // Puede ser null si aún no se liquidó
-                        usuarioActualId,
-                        observaciones
-                    );
-                    
-                    Console.WriteLine($"[DEBUG ContratoService] Decomisión creada: ContratoId={contrato.Id}, UsuarioId={usuario.Id}, Importe={decomision?.ImporteDecomision}");
-                }
-            }
-
-            // Actualizar el estado del contrato a "Baja"
             contrato.Estado = "Baja";
-            contrato.FechaModificacion = DateTime.Now;
-            
-            context.Contratos.Update(contrato);
-            await context.SaveChangesAsync();
-
+            contrato.FechaBaja = fechaBaja ?? DateTime.Now;
+            contrato.ObservacionesEstado = observaciones;
+            if (!await ActualizarAsync(contrato, omitirCalculoComision: true))
+                return (false, null);
+            await using var context = _dbContextProvider.CreateDbContext();
+            var decomision = await context.Decomisiones
+                .Where(d => d.ContratoId == contratoId && d.Estado == "Pendiente")
+                .OrderByDescending(d => d.Id).FirstOrDefaultAsync();
             return (true, decomision);
         }
 

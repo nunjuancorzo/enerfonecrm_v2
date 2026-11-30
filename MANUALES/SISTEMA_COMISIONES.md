@@ -259,14 +259,15 @@ Ejemplo:
 
 ### Proceso de Baja con Decomisión
 
-1. Usuario marca contrato como "Baja"
-2. Sistema verifica si tiene penalización configurada en la tarifa
-3. Calcula si cumplió el periodo mínimo
-4. Si NO cumplió:
-   - Crea registro de Decomisión
-   - Calcula importe (Total o Proporcional)
-   - Marca como "Pendiente"
-5. En la siguiente liquidación, se incluye como importe negativo
+Al registrar una nueva baja, se utiliza la fecha de activación y la fecha de baja:
+
+1. **Antes de la liquidación:** se registra la baja sin descuento.
+2. **Liquidación pendiente, aceptada o en incidencia:** se elimina la comisión pendiente del contrato y se reduce el total de cada beneficiario. No se genera decomisión por importes que no se han pagado.
+3. **Liquidación pagada:** se calcula la penalización sobre el importe efectivamente pagado a cada beneficiario y se registra una decomisión pendiente para descontarla en una liquidación posterior.
+
+En contratos de luz y gas se prorratea el importe pagado según las comisiones configuradas actualmente en ambas tarifas y se aplica la penalización de cada suministro a su parte. El reparto se redondea a céntimos; la última parte recibe el resto.
+
+Si no se puede identificar la tarifa, el reparto, la fecha de activación necesaria o el desglose de una liquidación, la baja se bloquea para su revisión manual. No se modifican bajas históricas.
 
 ---
 

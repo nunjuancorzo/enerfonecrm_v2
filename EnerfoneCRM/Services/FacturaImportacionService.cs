@@ -212,6 +212,46 @@ public class FacturaImportacionService
         return errores;
     }
 
+    public static List<string> ValidarParaComparativaAutomatica(FacturaImportada factura)
+    {
+        var pendientes = new List<string>();
+        var suministro = factura.Obtener("tipo_suministro");
+        var peaje = factura.Obtener(suministro == "Gas" ? "peaje_gas" : "peaje_luz");
+        var peajeLuz = ComparadorCalculoService.NormalizarPeaje(peaje);
+        if (suministro is not ("Luz" or "Gas") ||
+            (suministro == "Luz" && peajeLuz is not ("2.0" or "3.0" or "6.1")) ||
+            (suministro == "Gas" && string.IsNullOrWhiteSpace(peaje)))
+            pendientes.Add("Confirma el suministro y un peaje compatible.");
+        if (string.IsNullOrWhiteSpace(factura.Obtener("comercializadora_actual")))
+            pendientes.Add("Confirma la comercializadora actual.");
+        if (!TryFecha(factura.Obtener("fecha_inicio"), out var inicio) ||
+            !TryFecha(factura.Obtener("fecha_fin"), out var fin) || fin <= inicio ||
+            !TryNumero(factura.Obtener("total_factura"), out var total) || total <= 0)
+            pendientes.Add("Completa las fechas y el importe de la factura.");
+        if (!TryNumero(factura.Obtener("iva_porcentaje"), out var iva) || iva < 0 || iva > 100)
+            pendientes.Add("Confirma el IVA.");
+        if (suministro == "Luz" && peajeLuz is "2.0" or "3.0" or "6.1")
+        {
+            var numeroPotencias = peajeLuz == "2.0" ? 2 : 6;
+            var numeroConsumos = peajeLuz == "2.0" ? 3 : 6;
+            if (Enumerable.Range(1, numeroPotencias).Any(i => !TryNumero(factura.Obtener($"potencia_p{i}"), out var valor) || valor <= 0) ||
+                Enumerable.Range(1, numeroConsumos).Any(i => !TryNumero(factura.Obtener($"consumo_p{i}"), out var valor) || valor < 0) ||
+                Enumerable.Range(1, numeroConsumos).Sum(i => TryNumero(factura.Obtener($"consumo_p{i}"), out var valor) ? valor : 0) <= 0)
+                pendientes.Add("Completa las potencias y los consumos de todos los periodos.");
+            if (!TryNumero(factura.Obtener("impuesto_electricidad_porcentaje"), out var impuesto) || impuesto < 0)
+                pendientes.Add("Confirma el impuesto eléctrico.");
+        }
+        if (suministro == "Gas")
+        {
+            if (!TryNumero(factura.Obtener("consumo_total"), out var consumo) || consumo <= 0)
+                pendientes.Add("Completa el consumo de gas.");
+            if (!TryNumero(factura.Obtener("impuesto_hidrocarburos_kwh"), out var impuesto) || impuesto < 0)
+                pendientes.Add("Confirma el impuesto de hidrocarburos.");
+            pendientes.Add("Confirma la unidad del término fijo de las tarifas de gas.");
+        }
+        return pendientes;
+    }
+
     public static void Revisar(FacturaImportada factura, bool avisarDatosNoDetectados = true)
     {
         foreach (var campo in factura.Campos.Where(campo => campo.Seleccionado && !string.IsNullOrWhiteSpace(campo.Valor)))

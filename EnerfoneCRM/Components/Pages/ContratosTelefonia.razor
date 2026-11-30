@@ -282,7 +282,7 @@ else
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
                     <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>Listado de Contratos</h5>
                     <div class="d-flex gap-2">
-                        @if (contratosSeleccionados.Any() && AuthService.PuedeGestionarContratos)
+                        @if (contratosSeleccionados.Any() && AuthService.EsAdministrador)
                         {
                             <button class="btn btn-warning" @onclick="MostrarModalCambioEstadoMasivo">
                                 <i class="bi bi-arrow-repeat me-2"></i>Cambiar estado (@contratosSeleccionados.Count)
@@ -539,33 +539,33 @@ else
             </div>
         }
 
-        @if (mostrarModalCambioEstadoMasivo)
+        @if (mostrarModalCambioEstadoMasivo && AuthService.EsAdministrador)
         {
             <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-                <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
                     <div class="modal-content">
                         <div class="modal-header bg-warning text-dark">
                             <h5 class="modal-title"><i class="bi bi-arrow-repeat me-2"></i>Cambio de estado masivo</h5>
-                            <button type="button" class="btn-close" @onclick="CerrarModalCambioEstadoMasivo"></button>
+                            <button type="button" class="btn-close" @onclick="CerrarModalCambioEstadoMasivo" disabled="@guardando"></button>
                         </div>
                         <div class="modal-body">
+                            @if (!string.IsNullOrEmpty(errorCambioEstadoMasivo))
+                            {
+                                <div class="alert alert-danger" role="alert">@errorCambioEstadoMasivo</div>
+                            }
                             <p><strong>Contratos seleccionados:</strong> @contratosSeleccionados.Count</p>
                             <label class="form-label fw-bold">Nuevo estado</label>
-                            <InputSelect @bind-Value="nuevoEstadoMasivo" class="form-select">
+                            <InputSelect @bind-Value="nuevoEstadoMasivo" class="form-select" disabled="@guardando">
                                 <option value="">Seleccionar estado...</option>
                                 @foreach (var estado in estadosDisponibles)
                                 {
                                     <option value="@estado">@estado</option>
                                 }
                             </InputSelect>
-                            @if (nuevoEstadoMasivo == "Activo")
-                            {
-                                <label class="form-label fw-bold mt-3">Fecha de activación</label>
-                                <input type="date" class="form-control" @bind="fechaActivacionMasivo" />
-                            }
+                            <CamposCambioEstadoMasivo Estado="@nuevoEstadoMasivo" Cambios="cambiosEstadoMasivo" Guardando="guardando" />
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-outline-secondary" @onclick="CerrarModalCambioEstadoMasivo">Cancelar</button>
+                            <button type="button" class="btn btn-outline-secondary" @onclick="CerrarModalCambioEstadoMasivo" disabled="@guardando">Cancelar</button>
                             <button type="button" class="btn btn-warning" @onclick="AplicarCambioEstadoMasivo" disabled="@(string.IsNullOrEmpty(nuevoEstadoMasivo) || guardando)">
                                 @if (guardando)
                                 {
@@ -612,12 +612,6 @@ else
                                             Guardar
                                         </button>
                                     </div>
-                                    @if (contratoSeleccionado.Estado != "Baja" && AuthService.PuedeGestionarContratos)
-                                    {
-                                        <button type="button" class="btn btn-danger" @onclick="MostrarModalBaja" disabled="@guardando">
-                                            <i class="bi bi-x-circle me-2"></i>Dar de Baja Contrato
-                                        </button>
-                                    }
                                 </div>
                             </div>
                         <div class="modal-body" style="background-color: #e9ecef; max-height: calc(90vh - 140px); overflow-y: auto;">
@@ -631,7 +625,7 @@ else
                                 
                                 <div class="card shadow-sm mb-3">
                                     <div class="card-body bg-light">
-                                        <div class="row g-3 align-items-center">
+                                        <div class="row g-3 align-items-start">
                                             <div class="col-sm-6 col-xl">
                                                 <small class="text-muted">Estado</small>
                                                 <InputSelect @bind-Value="contratoSeleccionado.Estado" @bind-Value:after="OnEstadoChanged" class="form-select form-select-sm" disabled="@(!PuedeEditarCamposAdministrativos())">
@@ -641,10 +635,36 @@ else
                                                         <option value="@estado">@estado</option>
                                                     }
                                                 </InputSelect>
+                                                @if (contratoSeleccionado.Estado is "Activo" or "Baja")
+                                                {
+                                                    <div class="mt-2">
+                                                        @if (contratoSeleccionado.Estado == "Activo")
+                                                        {
+                                                            <label class="form-label small mb-1">Fecha de Activación <span class="text-danger">*</span></label>
+                                                            <input type="date" class="form-control form-control-sm" @bind="fechaActivacion" disabled="@(!PuedeEditar())" />
+                                                            @if (mostrarErrorFechaActivo)
+                                                            {
+                                                                <div class="text-danger small mt-1">La fecha de activación es obligatoria</div>
+                                                            }
+                                                        }
+                                                        else
+                                                        {
+                                                            <label class="form-label small mb-1">Fecha de baja <span class="text-danger">*</span></label>
+                                                            <input type="date" class="form-control form-control-sm" @bind="contratoSeleccionado.FechaBaja" disabled="@(!PuedeEditar())" />
+                                                        }
+                                                    </div>
+                                                }
                                             </div>
                                             <div class="col-sm-6 col-xl">
                                                 <small class="text-muted">Fecha Creación</small>
-                                                <div class="fw-bold">@contratoSeleccionado.FechaCreacion?.ToString("dd/MM/yyyy HH:mm")</div>
+                                                <div class="fw-bold contract-summary-created-date">@contratoSeleccionado.FechaCreacion?.ToString("dd/MM/yyyy HH:mm")</div>
+                                                @if (contratoSeleccionado.Estado is "Activo" or "Baja")
+                                                {
+                                                    <div class="mt-2">
+                                                        <label class="form-label small mb-1">Observaciones (opcional)</label>
+                                                        <textarea class="form-control form-control-sm" rows="1" @bind="contratoSeleccionado.ObservacionesEstado" disabled="@(!PuedeEditar())"></textarea>
+                                                    </div>
+                                                }
                                             </div>
                                             <div class="col-sm-6 col-xl">
                                                 <small class="text-muted">Última Modificación</small>
@@ -933,25 +953,6 @@ else
                                             </div>
                                         </div>
                                         
-                                        @if (contratoSeleccionado.Estado == "Activo" && mostrarCampoFechaActivo)
-                                        {
-                                            <div class="row">
-                                                <div class="col-md-6">
-                                                    <div class="mb-3">
-                                                        <label class="form-label fw-bold">Fecha de Activación <span class="text-danger">*</span></label>
-                                                        <input type="date" 
-                                                               class="form-control" 
-                                                               @bind="fechaActivacion" 
-                                                               @bind:event="oninput"
-                                                               disabled="@(!PuedeEditar())" />
-                                                        @if (mostrarErrorFechaActivo)
-                                                        {
-                                                            <div class="text-danger small mt-1">La fecha de activación es obligatoria</div>
-                                                        }
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        }
                                         
                                     </div>
                                 </div>
@@ -1903,7 +1904,8 @@ else
     private string observacionesActuales = string.Empty;
     private string nuevaObservacionTexto = string.Empty;
     private string nuevoEstadoMasivo = string.Empty;
-    private DateTime? fechaActivacionMasivo;
+    private List<CambioEstadoContrato> cambiosEstadoMasivo = new();
+    private string errorCambioEstadoMasivo = string.Empty;
 
     // Observaciones históricas
     private List<ObservacionContrato> observacionesHistoricas = new();
@@ -1941,7 +1943,6 @@ else
 
     // Códigos postales
     private List<CodigoPostal> codigosPostalesDisponibles = new();
-    private bool mostrarCampoFechaActivo = false;
     private bool mostrarErrorFechaActivo = false;
     private string estadoAnterior = string.Empty;
 
@@ -2536,8 +2537,12 @@ else
 
     private void MostrarModalCambioEstadoMasivo()
     {
+        if (!AuthService.EsAdministrador) return;
+
         nuevoEstadoMasivo = string.Empty;
-        fechaActivacionMasivo = null;
+        cambiosEstadoMasivo = contratos.Where(c => contratosSeleccionados.Contains(c.Id))
+            .Select(c => new CambioEstadoContrato(c)).ToList();
+        errorCambioEstadoMasivo = string.Empty;
         mostrarModalCambioEstadoMasivo = true;
     }
 
@@ -2545,50 +2550,63 @@ else
     {
         mostrarModalCambioEstadoMasivo = false;
         nuevoEstadoMasivo = string.Empty;
-        fechaActivacionMasivo = null;
+        cambiosEstadoMasivo.Clear();
+        errorCambioEstadoMasivo = string.Empty;
     }
 
     private async Task AplicarCambioEstadoMasivo()
     {
-        if (!AuthService.PuedeGestionarContratos || string.IsNullOrEmpty(nuevoEstadoMasivo) || !contratosSeleccionados.Any())
+        if (!AuthService.EsAdministrador || guardando) return;
+        if (string.IsNullOrEmpty(nuevoEstadoMasivo) || !contratosSeleccionados.Any())
         {
+            errorCambioEstadoMasivo = "Debe seleccionar un estado y al menos un contrato";
             return;
         }
+
+        if (!contratosSeleccionados.SetEquals(cambiosEstadoMasivo.Select(c => c.ContratoId)))
+        {
+            errorCambioEstadoMasivo = "No se pudieron cargar todos los contratos seleccionados. Actualice el listado y vuelva a seleccionarlos.";
+            return;
+        }
+        errorCambioEstadoMasivo = cambiosEstadoMasivo.Select(c => c.Validar(nuevoEstadoMasivo))
+            .FirstOrDefault(error => error != null) ?? string.Empty;
+        if (!string.IsNullOrEmpty(errorCambioEstadoMasivo)) return;
 
         guardando = true;
         try
         {
             var actualizados = 0;
             var errores = 0;
+            var motivosErrores = new List<string>();
             foreach (var contratoId in contratosSeleccionados)
             {
                 try
                 {
-                    var contrato = await ContratoService.ObtenerPorIdAsync(contratoId);
-                    if (contrato is null)
+                    var cambio = cambiosEstadoMasivo.Single(c => c.ContratoId == contratoId);
+                    if (await ContratoService.CambiarEstadoAsync(cambio, nuevoEstadoMasivo))
+                        actualizados++;
+                    else
                     {
-                        continue;
+                        errores++;
+                        motivosErrores.Add($"Contrato {contratoId}: no se pudo actualizar.");
                     }
-
-                    contrato.Estado = nuevoEstadoMasivo;
-                    contrato.FechaModificacion = DateTime.Now;
-                    if (nuevoEstadoMasivo == "Activo" && fechaActivacionMasivo.HasValue)
-                    {
-                        contrato.FechaActivo = fechaActivacionMasivo.Value;
-                    }
-
-                    await ContratoService.ActualizarAsync(contrato);
-                    actualizados++;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    Console.WriteLine($"[ContratosTelefonia] Error al cambiar el estado del contrato {contratoId}: {ex}");
                     errores++;
+                    motivosErrores.Add($"Contrato {contratoId}: {ex.Message}");
                 }
             }
 
+            if (errores > 0)
+            {
+                errorCambioEstadoMasivo = $"Actualizados: {actualizados}. {string.Join(" ", motivosErrores)}";
+                return;
+            }
             if (actualizados == 0)
             {
-                mensajeError = "No se pudo actualizar ningún contrato";
+                errorCambioEstadoMasivo = "No se pudo actualizar ningún contrato";
                 return;
             }
 
@@ -2604,7 +2622,7 @@ else
         }
         catch (Exception ex)
         {
-            mensajeError = $"Error al actualizar contratos: {ex.Message}";
+            errorCambioEstadoMasivo = $"Error al actualizar contratos: {ex.Message}";
         }
         finally
         {
@@ -2785,27 +2803,12 @@ else
     {
         if (contratoSeleccionado == null) return;
 
-        // Si el estado cambió a "Activo" y no estaba activo antes
-        if (contratoSeleccionado.Estado == "Activo" && estadoAnterior != "Activo")
-        {
-            mostrarCampoFechaActivo = true;
-            // Si no hay fecha activo guardada, proponer la fecha de hoy
-            if (!contratoSeleccionado.FechaActivo.HasValue)
-            {
-                fechaActivacion = DateTime.Today;
-            }
-        }
-        // Si dejó de ser "Activo"
-        else if (contratoSeleccionado.Estado != "Activo")
-        {
-            mostrarCampoFechaActivo = false;
-            mostrarErrorFechaActivo = false;
-        }
-        // Si ya estaba activo y sigue activo, mantener el campo visible
-        else if (contratoSeleccionado.Estado == "Activo" && estadoAnterior == "Activo")
-        {
-            mostrarCampoFechaActivo = true;
-        }
+        if (contratoSeleccionado.Estado == "Activo")
+            fechaActivacion ??= contratoSeleccionado.FechaActivo ?? DateTime.Today;
+        if (contratoSeleccionado.Estado == "Baja")
+            contratoSeleccionado.FechaBaja ??= DateTime.Today;
+
+        mostrarErrorFechaActivo = false;
     }
 
     private async Task MostrarModalEditar(Contrato contrato)
@@ -2813,17 +2816,7 @@ else
         // Guardar el estado anterior
         estadoAnterior = contrato.Estado;
         
-        // Inicializar fecha de activación si el contrato ya está activo
-        if (contrato.Estado == "Activo" && contrato.FechaActivo.HasValue)
-        {
-            fechaActivacion = contrato.FechaActivo.Value;
-            mostrarCampoFechaActivo = true;
-        }
-        else
-        {
-            fechaActivacion = null;
-            mostrarCampoFechaActivo = false;
-        }
+        fechaActivacion = contrato.FechaActivo;
         mostrarErrorFechaActivo = false;
 
         contratoSeleccionado = new Contrato
@@ -2841,6 +2834,7 @@ else
             FechaModificacion = contrato.FechaModificacion,
             FechaAlta = contrato.FechaAlta ?? contrato.FechaCreacion,
             FechaActivo = contrato.FechaActivo,
+            FechaBaja = contrato.FechaBaja,
             IdCliente = contrato.IdCliente,
             NombreCliente = contrato.NombreCliente,
             Dni = contrato.Dni,
@@ -3079,6 +3073,12 @@ else
             }
         }
 
+        if (contratoSeleccionado.Estado == "Baja" && !contratoSeleccionado.FechaBaja.HasValue)
+        {
+            mensajeError = "La fecha de baja es obligatoria cuando el estado es Baja";
+            return;
+        }
+
         // Validar campos de titular IBAN si está marcado
         if (contratoSeleccionado.TitularIbanDiferente)
         {
@@ -3238,9 +3238,7 @@ else
                 }
             }
 
-            // Si el estado cambió a "Activo", guardar la fecha
-            bool cambioAActivo = estadoAnterior != "Activo" && contratoSeleccionado.Estado == "Activo";
-            if (cambioAActivo && fechaActivacion.HasValue)
+            if (contratoSeleccionado.Estado == "Activo" && fechaActivacion.HasValue)
             {
                 contratoSeleccionado.FechaActivo = fechaActivacion.Value;
             }
@@ -3259,6 +3257,22 @@ else
                         contratoOriginal,
                         contratoSeleccionado,
                         AuthService.UsuarioActual?.NombreUsuario);
+                }
+
+                if (contratoSeleccionado.Estado is "Activo" or "Baja" &&
+                    !string.IsNullOrWhiteSpace(contratoSeleccionado.ObservacionesEstado) &&
+                    contratoSeleccionado.ObservacionesEstado.Trim() != contratoOriginal?.ObservacionesEstado?.Trim())
+                {
+                    var observacionGuardada = await ObservacionContratoService.CrearAsync(new ObservacionContrato
+                    {
+                        IdContrato = contratoSeleccionado.Id,
+                        Observacion = contratoSeleccionado.ObservacionesEstado.Trim(),
+                        Usuario = AuthService.UsuarioActual?.NombreUsuario ?? "Sistema",
+                        FechaHora = DateTime.Now,
+                        EstadoContrato = contratoSeleccionado.Estado
+                    });
+                    if (!observacionGuardada)
+                        mensajeError = "El contrato se guardó, pero la observación no se pudo guardar en el historial";
                 }
 
                 mensajeExito = "Contrato actualizado correctamente";

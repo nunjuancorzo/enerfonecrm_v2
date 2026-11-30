@@ -990,6 +990,13 @@ body {
     padding-top: 0.75rem !important;
 }
 
+.contract-summary-created-date {
+    /* Igualar la altura del selector Bootstrap form-select-sm. */
+    min-height: calc(1.3125rem + 0.5rem + 2 * var(--bs-border-width));
+    display: flex;
+    align-items: center;
+}
+
 [data-theme] .content-wrapper:has(.contract-page) {
     padding-top: 0.5rem;
 }
@@ -1045,7 +1052,7 @@ body {
     width: 100%;
 }
 
-[data-theme] .contract-list-table thead th:not(.contract-actions-header):not(.contract-select-header):not(.contract-signed-header):not(.contract-comercializadora-header) {
+[data-theme] .contract-list-table thead th:not(.contract-actions-header):not(.contract-select-header):not(.contract-signed-header):not(.contract-loaded-header):not(.contract-comercializadora-header) {
     overflow-wrap: anywhere;
     white-space: normal;
     width: auto !important;
@@ -1061,7 +1068,9 @@ body {
 }
 
 [data-theme] .contract-list-table .contract-signed-header,
-[data-theme] .contract-list-table .contract-signed-cell {
+[data-theme] .contract-list-table .contract-signed-cell,
+[data-theme] .contract-list-table .contract-loaded-header,
+[data-theme] .contract-list-table .contract-loaded-cell {
     max-width: 36px !important;
     min-width: 36px !important;
     padding-left: 0.35rem !important;
@@ -1081,7 +1090,8 @@ body {
 }
 
 [data-theme] .contract-list-table col.contract-select-column,
-[data-theme] .contract-list-table col.contract-signed-column {
+[data-theme] .contract-list-table col.contract-signed-column,
+[data-theme] .contract-list-table col.contract-loaded-column {
     width: 36px;
 }
 

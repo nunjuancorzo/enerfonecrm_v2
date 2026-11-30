@@ -530,19 +530,19 @@ namespace EnerfoneCRM.Services
                 switch (contrato.Tipo?.ToLower())
                 {
                     case "energia":
+                    case "energía":
+                        decimal comisionEnergia = 0;
                         if (contrato.EnTarifaId.HasValue)
-                        {
-                            var tarifa = await context.TarifasEnergia.FindAsync(contrato.EnTarifaId.Value);
-                            return tarifa?.Comision ?? 0;
-                        }
-                        // Si no hay ID, buscar por nombre
-                        if (!string.IsNullOrEmpty(contrato.EnTarifa))
-                        {
-                            var tarifa = await context.TarifasEnergia
-                                .FirstOrDefaultAsync(t => t.Nombre == contrato.EnTarifa);
-                            return tarifa?.Comision ?? 0;
-                        }
-                        break;
+                            comisionEnergia += (await context.TarifasLuz.FindAsync(contrato.EnTarifaId.Value))?.Comision ?? 0;
+                        else if (!string.IsNullOrWhiteSpace(contrato.EnTarifa) && !string.IsNullOrWhiteSpace(contrato.EnComercializadora))
+                            comisionEnergia += (await context.TarifasLuz.FirstOrDefaultAsync(t =>
+                                t.Nombre == contrato.EnTarifa && t.Empresa == contrato.EnComercializadora))?.Comision ?? 0;
+                        if (contrato.EnTarifaGasId.HasValue)
+                            comisionEnergia += (await context.TarifasGas.FindAsync(contrato.EnTarifaGasId.Value))?.Comision ?? 0;
+                        else if (!string.IsNullOrWhiteSpace(contrato.EnTarifaGas) && !string.IsNullOrWhiteSpace(contrato.EnComercializadora))
+                            comisionEnergia += (await context.TarifasGas.FirstOrDefaultAsync(t =>
+                                t.Nombre == contrato.EnTarifaGas && t.Empresa == contrato.EnComercializadora))?.Comision ?? 0;
+                        return comisionEnergia;
 
                     case "telefonia":
                     case "telefonía":
@@ -657,7 +657,12 @@ namespace EnerfoneCRM.Services
             VerificarPenalizacionAsync(Contrato contrato, DateTime? fechaBaja = null)
         {
             await using var context = _dbContextProvider.CreateDbContext();
+            return await VerificarPenalizacionAsync(context, contrato, fechaBaja);
+        }
 
+        internal static async Task<(bool requiere, int? diasPenalizacion, string? tipoPenalizacion)>
+            VerificarPenalizacionAsync(ApplicationDbContext context, Contrato contrato, DateTime? fechaBaja = null)
+        {
             fechaBaja ??= DateTime.Now;
 
             Console.WriteLine($"[DEBUG ComisionService] Verificando penalización para contrato {contrato.Id}, Tipo: {contrato.Tipo}");
@@ -677,25 +682,11 @@ namespace EnerfoneCRM.Services
             switch (tipoNormalizado)
             {
                 case "energia":
-                    TarifaEnergia? tarifaEnergia = null;
-                    
-                    // Buscar primero por ID (más seguro y rápido)
-                    if (contrato.EnTarifaId.HasValue)
-                    {
-                        tarifaEnergia = await context.TarifasEnergia
-                            .FirstOrDefaultAsync(t => t.Id == contrato.EnTarifaId.Value);
-                    }
-                    
-                    // Fallback: buscar por nombre si no hay ID o no se encontró
-                    if (tarifaEnergia == null && !string.IsNullOrWhiteSpace(contrato.EnTarifa))
-                    {
-                        tarifaEnergia = await context.TarifasEnergia
-                            .FirstOrDefaultAsync(t => t.Nombre == contrato.EnTarifa);
-                    }
-                    
-                    diasPenalizacion = tarifaEnergia?.DiasPenalizacion;
-                    tipoPenalizacion = tarifaEnergia?.TipoPenalizacion;
-                    Console.WriteLine($"[DEBUG] Tarifa Energía encontrada: ID={tarifaEnergia?.Id}, Nombre={tarifaEnergia?.Nombre}, DiasPen={diasPenalizacion}, TipoPen={tipoPenalizacion}");
+                    var tarifasEnergia = await GestionBajaLiquidacion.ObtenerTarifasAsync(context, contrato);
+                    if (tarifasEnergia.Count != 1)
+                        throw new BajaLiquidacionException("La penalización de un contrato de luz y gas debe calcularse por suministro.");
+                    diasPenalizacion = tarifasEnergia[0].Dias;
+                    tipoPenalizacion = tarifasEnergia[0].Tipo;
                     break;
 
                 case "telefonia":

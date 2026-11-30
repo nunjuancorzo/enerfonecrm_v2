@@ -935,10 +935,6 @@ else
                     if (!string.IsNullOrEmpty(cliente.Iban))
                     {
                         cliente.Iban = cliente.Iban.Replace(" ", "");
-                        if (cliente.Iban.Length > 24)
-                        {
-                            cliente.Iban = cliente.Iban.Substring(0, 24);
-                        }
                     }
 
                     // Asignar usuario actual si no tiene

@@ -20,7 +20,7 @@ Mantener el directorio privado y las claves de Data Protection persistentes y co
 
 ## Facturas y DNI
 
-Importar factura aparece en el primer paso del comparador y utiliza exclusivamente Gemini. Si la empresa ya esta autorizada, permite seleccionar el archivo sin nuevas casillas de autorizacion. Se muestran los campos para revisar y seleccionar. Aplicar datos no guarda una comparativa ni un contrato.
+Importar factura aparece en el primer paso del comparador y utiliza exclusivamente Gemini. Si la empresa ya esta autorizada, permite seleccionar el archivo sin nuevas casillas de autorizacion. Se muestran los campos para revisar y seleccionar. Al aplicar una factura de luz con los datos necesarios se muestran directamente las ofertas; si faltan datos se indican para completarlos. En gas debe confirmarse la unidad de los términos fijos del catálogo. No se guarda una comparativa ni un contrato.
 
 Leer DNI/NIE aparece al crear clientes y dentro de los asistentes de contratos. Utiliza exclusivamente Gemini con la misma autorizacion de empresa, sin pedir otra por documento. Se comprueba el checksum de DNI/NIE y se permite revisar y corregir los campos antes de pulsar Aplicar al cliente. El cliente no se guarda automaticamente.
 

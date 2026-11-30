@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Linq;
 
 namespace EnerfoneCRM.Models
 {
@@ -59,6 +60,7 @@ namespace EnerfoneCRM.Models
         public string? Email { get; set; }
 
         [Column("telefono")]
+        [RegularExpression(@"^(?:[0-9]{9}|\+[1-9][0-9]{7,14})$", ErrorMessage = "El teléfono debe tener nueve dígitos o un prefijo internacional (+) y no contener espacios.")]
         [MaxLength(20)]
         public string? Telefono { get; set; }
 
@@ -144,9 +146,43 @@ namespace EnerfoneCRM.Models
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
+            if (string.IsNullOrWhiteSpace(DniCif))
+                yield return new ValidationResult("El DNI, NIE o CIF es obligatorio.", new[] { nameof(DniCif) });
+            if (string.IsNullOrWhiteSpace(Email))
+                yield return new ValidationResult("El email es obligatorio.", new[] { nameof(Email) });
+            if (string.IsNullOrWhiteSpace(Telefono))
+                yield return new ValidationResult("El teléfono es obligatorio.", new[] { nameof(Telefono) });
+            if (string.IsNullOrWhiteSpace(TipoVia))
+                yield return new ValidationResult("El tipo de vía es obligatorio.", new[] { nameof(TipoVia) });
+            if (string.IsNullOrWhiteSpace(Direccion))
+                yield return new ValidationResult("La dirección es obligatoria.", new[] { nameof(Direccion) });
+            if (string.IsNullOrWhiteSpace(Numero))
+                yield return new ValidationResult("El número de la dirección es obligatorio.", new[] { nameof(Numero) });
+            if (string.IsNullOrWhiteSpace(CodigoPostal))
+                yield return new ValidationResult("El código postal es obligatorio.", new[] { nameof(CodigoPostal) });
+            if (string.IsNullOrWhiteSpace(Poblacion))
+                yield return new ValidationResult("La localidad es obligatoria.", new[] { nameof(Poblacion) });
+            if (string.IsNullOrWhiteSpace(Provincia))
+                yield return new ValidationResult("La provincia es obligatoria.", new[] { nameof(Provincia) });
+            if (string.IsNullOrWhiteSpace(Iban))
+                yield return new ValidationResult("El IBAN es obligatorio.", new[] { nameof(Iban) });
             if (TipoCliente != "Pyme" && TipoDocumentoIdentidad == "NIE" && string.IsNullOrWhiteSpace(Nacionalidad))
                 yield return new ValidationResult("La nacionalidad es obligatoria para un NIE.", new[] { nameof(Nacionalidad) });
+            if (TipoCliente is "Pyme" or "Autonomo")
+            {
+                if (string.IsNullOrWhiteSpace(Representante))
+                    yield return new ValidationResult("El representante es obligatorio.", new[] { nameof(Representante) });
+                if (string.IsNullOrWhiteSpace(Dni))
+                    yield return new ValidationResult("El DNI del representante es obligatorio.", new[] { nameof(Dni) });
+                if (string.IsNullOrWhiteSpace(Cnae))
+                    yield return new ValidationResult("El CNAE es obligatorio.", new[] { nameof(Cnae) });
+            }
         }
+
+        public void NormalizarTelefono() =>
+            Telefono = Telefono == null ? null : new string(Telefono.Where(c => !char.IsWhiteSpace(c)).ToArray());
+
+        public bool AdmiteTipoFichero(string tipo) => TipoCliente != "Particular" || tipo == "DNIParticular" || tipo == "ReciboBancario";
 
         public static bool EsNIE(string? documento)
         {

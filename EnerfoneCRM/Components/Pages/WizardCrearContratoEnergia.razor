@@ -152,6 +152,7 @@
                                         {
                                             <EditForm Model="nuevoCliente" OnValidSubmit="CrearNuevoCliente">
                                                 <DataAnnotationsValidator />
+                                                <ValidationSummary class="alert alert-danger" />
                                                 <div class="row g-3">
                                                     <div class="col-12">
                                                         <h6 class="border-bottom pb-2"><i class="bi bi-person-badge me-2"></i>Datos Personales</h6>
@@ -205,25 +206,25 @@
                                                         <ImportarDni Modelo="nuevoCliente" OnDatosImportados="StateHasChanged" />
                                                     }
                                                     <div class="col-md-6">
-                                                        <label class="form-label fw-bold">Email</label>
+                                                        <label class="form-label fw-bold">Email <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Email" class="form-control" type="email" placeholder="correo@ejemplo.com" />
                                                     </div>
                                                     <div class="col-md-6">
-                                                        <label class="form-label fw-bold">Teléfono</label>
-                                                        <InputText @bind-Value="nuevoCliente.Telefono" class="form-control" placeholder="Teléfono principal" />
+                                                        <label class="form-label fw-bold">Teléfono <span class="text-danger">*</span></label>
+                                                        <InputText @bind-Value="nuevoCliente.Telefono" @bind-Value:after="nuevoCliente.NormalizarTelefono" class="form-control" placeholder="Teléfono principal" />
                                                     </div>
                                                     @if (nuevoCliente.TipoCliente == "Pyme" || nuevoCliente.TipoCliente == "Autonomo")
                                                     {
                                                         <div class="col-md-6">
-                                                            <label class="form-label fw-bold">Representante</label>
+                                                            <label class="form-label fw-bold">Representante <span class="text-danger">*</span></label>
                                                             <InputText @bind-Value="nuevoCliente.Representante" class="form-control" placeholder="Nombre del representante" />
                                                         </div>
                                                         <div class="col-md-6">
-                                                            <label class="form-label fw-bold">DNI Representante</label>
+                                                            <label class="form-label fw-bold">DNI Representante <span class="text-danger">*</span></label>
                                                             <InputText @bind-Value="nuevoCliente.Dni" class="form-control" placeholder="DNI" />
                                                         </div>
                                                         <div class="col-md-6">
-                                                            <label class="form-label fw-bold">CNAE <small class="text-muted">(Código de Actividad Económica)</small></label>
+                                                            <label class="form-label fw-bold">CNAE <span class="text-danger">*</span> <small class="text-muted">(Código de Actividad Económica)</small></label>
                                                             <InputText @bind-Value="nuevoCliente.Cnae" class="form-control" placeholder="Ej: 4321" />
                                                         </div>
                                                     }
@@ -231,7 +232,7 @@
                                                         <h6 class="border-bottom pb-2"><i class="bi bi-geo-alt me-2"></i>Dirección Fiscal</h6>
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Tipo de Vía</label>
+                                                        <label class="form-label fw-bold">Tipo de Vía <span class="text-danger">*</span></label>
                                                         <InputSelect @bind-Value="nuevoCliente.TipoVia" class="form-select">
                                                             <option value="">-- Seleccionar --</option>
                                                             <option value="CALLE">CALLE</option>
@@ -282,11 +283,11 @@
                                                         </InputSelect>
                                                     </div>
                                                     <div class="col-md-8">
-                                                        <label class="form-label fw-bold">Dirección</label>
+                                                        <label class="form-label fw-bold">Dirección <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Direccion" class="form-control" placeholder="Nombre de la calle" />
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Número</label>
+                                                        <label class="form-label fw-bold">Número <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Numero" class="form-control" placeholder="Nº" />
                                                     </div>
                                                     <div class="col-md-3">
@@ -302,7 +303,7 @@
                                                         <InputText @bind-Value="nuevoCliente.Puerta" class="form-control" placeholder="Pta." />
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Código Postal</label>
+                                                        <label class="form-label fw-bold">Código Postal <span class="text-danger">*</span></label>
                                                         <div class="input-group">
                                                             <SelectorCodigoPostal @bind-Value="nuevoCliente.CodigoPostal" OnSeleccionado="AplicarCodigoPostalCliente" placeholder="CP" maxlength="5" />
                                                         </div>
@@ -312,15 +313,15 @@
                                                         <InputText @bind-Value="nuevoCliente.Aclarador" class="form-control" placeholder="Información adicional" />
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Población</label>
+                                                        <label class="form-label fw-bold">Población <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Poblacion" class="form-control" placeholder="Ciudad/Pueblo" />
                                                     </div>
                                                     <div class="col-md-4">
-                                                        <label class="form-label fw-bold">Provincia</label>
+                                                        <label class="form-label fw-bold">Provincia <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Provincia" class="form-control" placeholder="Provincia" />
                                                     </div>
                                                     <div class="col-md-12">
-                                                        <label class="form-label fw-bold">IBAN</label>
+                                                        <label class="form-label fw-bold">IBAN <span class="text-danger">*</span></label>
                                                         <InputText @bind-Value="nuevoCliente.Iban" class="form-control" maxlength="24" placeholder="ES00 0000 0000 0000 0000 0000" />
                                                     </div>
                                                     
@@ -331,7 +332,7 @@
                                                         </h6>
                                                     </div>
 
-                                                    @foreach (var tipo in new[] { "DNIParticular", "DNIPyme", "CIFPyme", "EscriturasPyme" })
+                                                    @foreach (var tipo in new[] { "DNIParticular", "DNIPyme", "CIFPyme", "EscriturasPyme" }.Where(nuevoCliente.AdmiteTipoFichero))
                                                     {
                                                         var archivosPendientes = archivosPendientesCliente.ContainsKey(tipo) 
                                                             ? archivosPendientesCliente[tipo] 
@@ -541,9 +542,9 @@
                                                 <div class="card-body">
                                                     <div class="mb-3">
                                                         <label class="form-label fw-bold">CUPS Luz @if(tipoContratacion != "Gas") { <span class="text-danger">*</span> }</label>
-                                                        <input type="text" @bind="nuevoContrato.EnCups" 
+                                                        <input type="text" value="@nuevoContrato.EnCups"
                                                                @oninput="@((e) => OnCupsInputWizard(e, nameof(nuevoContrato.EnCups)))"
-                                                               class="form-control" placeholder="ES..." maxlength="20"
+                                                               class="form-control" placeholder="ES..."
                                                                disabled="@(tipoContratacion == "Gas")" />
                                                     </div>
                                                     <div class="mb-3">
@@ -633,9 +634,9 @@
                                                 <div class="card-body">
                                                     <div class="mb-3">
                                                         <label class="form-label fw-bold">CUPS Gas @if(tipoContratacion != "Luz") { <span class="text-danger">*</span> }</label>
-                                                        <input type="text" @bind="nuevoContrato.EnCupsGas" 
+                                                        <input type="text" value="@nuevoContrato.EnCupsGas"
                                                                @oninput="@((e) => OnCupsInputWizard(e, nameof(nuevoContrato.EnCupsGas)))"
-                                                               class="form-control" placeholder="ES..." maxlength="20"
+                                                               class="form-control" placeholder="ES..."
                                                                disabled="@(tipoContratacion == "Luz")" />
                                                     </div>
                                                     <div class="mb-3">
@@ -1137,7 +1138,7 @@
             // Si hay archivos pendientes, guardarlos
             if (archivosPendientesCliente.Any() && nuevoCliente.Id > 0)
             {
-                foreach (var tipoArchivos in archivosPendientesCliente)
+                foreach (var tipoArchivos in archivosPendientesCliente.Where(x => nuevoCliente.AdmiteTipoFichero(x.Key)))
                 {
                     foreach (var archivo in tipoArchivos.Value)
                     {
@@ -1352,6 +1353,15 @@
         {
             guardando = true;
             mensajeError = string.Empty;
+
+            nuevoContrato.EnCups = Cups.Normalizar(nuevoContrato.EnCups);
+            nuevoContrato.EnCupsGas = Cups.Normalizar(nuevoContrato.EnCupsGas);
+            if (!Cups.EsValido(nuevoContrato.EnCups) || !Cups.EsValido(nuevoContrato.EnCupsGas))
+            {
+                mensajeError = "El CUPS debe tener un formato válido: ES, 16 dígitos, 2 letras y, opcionalmente, 2 caracteres alfanuméricos.";
+                guardando = false;
+                return;
+            }
 
             // Validar tipo de operación
             if (string.IsNullOrWhiteSpace(nuevoContrato.TipoOperacion))
@@ -1784,14 +1794,8 @@
 
     private void OnCupsInputWizard(ChangeEventArgs e, string propertyName)
     {
-        var value = e.Value?.ToString() ?? "";
-        // Eliminar espacios
-        value = value.Replace(" ", "");
-        // Limitar a 20 caracteres
-        if (value.Length > 20)
-        {
-            value = value.Substring(0, 20);
-        }
+        if (nuevoContrato == null) return;
+        var value = Cups.Normalizar(e.Value?.ToString()) ?? "";
         
         // Actualizar la propiedad correspondiente
         if (propertyName == nameof(nuevoContrato.EnCups))

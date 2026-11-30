@@ -276,7 +276,7 @@ public class FirmaService
         actual.UserAgentFirma = ObtenerUserAgent();
         if (contrato.Estado == "Pte Firma")
         {
-            contrato.Estado = "Firmado";
+            contrato.Estado = "Pte Validación";
             contrato.FechaModificacion = DateTime.Now;
         }
 

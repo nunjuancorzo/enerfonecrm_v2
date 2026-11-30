@@ -55,6 +55,9 @@ public class ApplicationDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Contrato>().Property(c => c.Estado).IsConcurrencyToken();
+        modelBuilder.Entity<HistoricoLiquidacion>().Property(l => l.Estado).IsConcurrencyToken();
+        modelBuilder.Entity<HistoricoLiquidacion>().Property(l => l.TotalComisiones).IsConcurrencyToken();
         modelBuilder.Entity<Usuario>().HasIndex(usuario => usuario.NombreUsuario).IsUnique();
         modelBuilder.Entity<PerfilSuperAdmin>().Property(perfil => perfil.Id).ValueGeneratedNever();
         modelBuilder.Entity<PerfilSuperAdmin>().HasQueryFilter(perfil => EsSuperAdmin || (_autenticacion && !_publico));

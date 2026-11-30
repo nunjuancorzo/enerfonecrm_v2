@@ -117,14 +117,12 @@ namespace EnerfoneCRM.Services
         /// <summary>
         /// Genera liquidaciones pendientes para los roles adicionales cuando el usuario dueño acepta su liquidación
         /// </summary>
-        public async Task<bool> GenerarLiquidacionesRolesAdicionalesAsync(int liquidacionAceptadaId)
+        public async Task<bool> GenerarLiquidacionesRolesAdicionalesAsync(int liquidacionAceptadaId, ApplicationDbContext context)
         {
             _logger.LogInformation("[LiquidacionService] ===== MÉTODO LLAMADO ===== ID: {LiquidacionId}", liquidacionAceptadaId);
             
             try
             {
-                await using var context = _dbContextProvider.CreateDbContext();
-
                 _logger.LogInformation("[LiquidacionService] ===== GENERANDO LIQUIDACIONES ROLES ADICIONALES =====");
                 _logger.LogInformation("[LiquidacionService] Liquidación aceptada ID: {LiquidacionId}", liquidacionAceptadaId);
 
@@ -135,7 +133,7 @@ namespace EnerfoneCRM.Services
                 if (liquidacionAceptada == null)
                 {
                     _logger.LogWarning("[LiquidacionService] ERROR: Liquidación {LiquidacionId} no encontrada", liquidacionAceptadaId);
-                    return false;
+                    throw new InvalidOperationException("No se encontró la liquidación aceptada.");
                 }
 
                 // Obtener el usuario colaborador
@@ -143,7 +141,7 @@ namespace EnerfoneCRM.Services
                 if (colaborador == null)
                 {
                     _logger.LogWarning("[LiquidacionService] ERROR: Usuario {UsuarioId} no encontrado", liquidacionAceptada.UsuarioId);
-                    return false;
+                    throw new InvalidOperationException("No se encontró el colaborador de la liquidación.");
                 }
 
                 _logger.LogInformation("[LiquidacionService] Colaborador: {NombreUsuario} (ID: {UsuarioId}, Rol: {Rol})", colaborador.NombreUsuario, colaborador.Id, colaborador.Rol);
@@ -332,6 +330,8 @@ namespace EnerfoneCRM.Services
                     // La liquidación del rol adicional lee esos detalles por su ID (GestorId, JefeVentasId, DirectorComercialId)
                     // ACTUALIZACIÓN: Crear registros en DetallesComisionLiquidacion para vincular contratos a la liquidación del rol
                     _logger.LogInformation("[LiquidacionService] Creando {Cantidad} registros en DetallesComisionLiquidacion para liquidación {LiquidacionId} ({Rol})", comisiones.Count, liquidacionRol.Id, rolNombre);
+                    decimal importeAgregado = 0;
+                    int contratosAgregados = 0;
                     
                     foreach (var (contratoId, comision) in comisiones)
                     {
@@ -344,6 +344,7 @@ namespace EnerfoneCRM.Services
                             {
                                 HistoricoLiquidacionId = liquidacionRol.Id,
                                 ContratoId = contratoId,
+                                TipoContrato = contratos.First(c => c.Id == contratoId).Tipo,
                                 ComisionColaborador = 0, // El colaborador ya tiene su liquidación
                                 ColaboradorId = 0, // No aplica para roles adicionales
                                 ComisionGestor = rolNombre == "Gestor" ? comision : 0,
@@ -354,6 +355,14 @@ namespace EnerfoneCRM.Services
                                 DirectorComercialId = rolNombre == "Director Comercial" ? usuarioId : null
                             };
                             context.DetallesComisionLiquidacion.Add(nuevoDetalle);
+                            importeAgregado += comision;
+                            contratosAgregados++;
+                            switch (nuevoDetalle.TipoContrato?.ToLowerInvariant())
+                            {
+                                case "energia" or "energía": liquidacionRol.ContratosEnergia++; break;
+                                case "telefonia" or "telefonía": liquidacionRol.ContratosTelefonia++; break;
+                                case "alarma" or "alarmas": liquidacionRol.ContratosAlarmas++; break;
+                            }
                             _logger.LogInformation("[LiquidacionService]   Agregado: ContratoId={ContratoId}, Comision={Comision:N2}€, UsuarioId={UsuarioId}", contratoId, comision, usuarioId);
                         }
                         else
@@ -366,8 +375,14 @@ namespace EnerfoneCRM.Services
                     _logger.LogInformation("[LiquidacionService] {Cantidad} contratos vinculados a liquidación {LiquidacionId} para {Rol}", comisiones.Count, liquidacionRol.Id, rolNombre);
 
                     // Recalcular totales sumando las comisiones de este rol
-                    liquidacionRol.CantidadContratos = liquidacionRol.CantidadContratos + cantidadContratos;
-                    liquidacionRol.TotalComisiones = (liquidacionRol.TotalComisiones ?? 0) + totalComision;
+                    liquidacionRol.CantidadContratos += contratosAgregados;
+                    liquidacionRol.TotalComisiones = (liquidacionRol.TotalComisiones ?? 0) + importeAgregado;
+                    var decomisiones = await context.Decomisiones
+                        .Where(d => d.UsuarioId == usuarioId && d.Estado == "Pendiente" && d.LiquidacionDecomisionId == null)
+                        .ToListAsync();
+                    liquidacionRol.TotalComisiones -= decomisiones.Sum(d => d.ImporteDecomision);
+                    foreach (var decomision in decomisiones)
+                        decomision.LiquidacionDecomisionId = liquidacionRol.Id;
 
                     context.HistoricoLiquidaciones.Update(liquidacionRol);
                     await context.SaveChangesAsync();
@@ -381,7 +396,7 @@ namespace EnerfoneCRM.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "[LiquidacionService] ERROR generando liquidaciones roles adicionales");
-                return false;
+                throw;
             }
         }
 

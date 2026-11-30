@@ -999,8 +999,8 @@ else
                     }
                     else
                     {
-                        context.Contratos.Update(contrato);
-                        await context.SaveChangesAsync();
+                        if (!await ContratoService.ActualizarAsync(contrato, omitirCalculoComision: true))
+                            throw new InvalidOperationException("No se pudo actualizar el contrato.");
                         actualizados++;
                     }
                 }

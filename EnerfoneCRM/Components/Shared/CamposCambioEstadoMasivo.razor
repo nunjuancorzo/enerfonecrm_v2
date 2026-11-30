@@ -1,0 +1,48 @@
+@using EnerfoneCRM.Models
+
+@if (Estado is "Activo" or "Baja" or "Act/Facturable")
+{
+    <div class="table-responsive mt-3">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Contrato</th>
+                    <th>Cliente</th>
+                    <th>@(Estado == "Activo" ? "Fecha de activación" : Estado == "Baja" ? "Fecha de baja" : "Comisión (€)")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var cambio in Cambios)
+                {
+                    <tr @key="cambio.ContratoId">
+                        <td>#@cambio.ContratoId</td>
+                        <td>@cambio.Cliente</td>
+                        <td>
+                            @if (Estado == "Activo")
+                            {
+                                <input type="date" class="form-control form-control-sm" @bind="cambio.FechaActivacion"
+                                       aria-label="@($"Fecha de activación del contrato #{cambio.ContratoId}")" disabled="@Guardando" />
+                            }
+                            else if (Estado == "Baja")
+                            {
+                                <input type="date" class="form-control form-control-sm" @bind="cambio.FechaBaja"
+                                       aria-label="@($"Fecha de baja del contrato #{cambio.ContratoId}")" disabled="@Guardando" />
+                            }
+                            else
+                            {
+                                <input type="number" step="0.01" class="form-control form-control-sm" @bind="cambio.Comision"
+                                       aria-label="@($"Comisión del contrato #{cambio.ContratoId}")" disabled="@Guardando" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Estado { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<CambioEstadoContrato> Cambios { get; set; } = Array.Empty<CambioEstadoContrato>();
+    [Parameter] public bool Guardando { get; set; }
+}
