@@ -12,6 +12,12 @@ No se solicita el tipo de colaborador, el cargo ni la acreditación de represent
 Las casillas de autónomo/sociedad y los espacios de cargo y acreditación de la
 plantilla quedan sin rellenar en los nuevos documentos, incluidos los firmados.
 
+El formulario público exige una firma dibujada antes de enviar la ficha. Un
+lienzo vacío, borrado o un clic sin trazo no cuentan como firma. El error aparece
+junto al lienzo y el foco se dirige a él. El servidor comprueba que la firma sea
+una imagen PNG con contenido visible antes de guardar la solicitud.
+La creación administrativa mantiene el envío posterior de documentos a firma.
+
 El PDF incorpora los datos de identificación, domicilio y email en la primera
 página. La firma se sitúa en los recuadros del colaborador de las páginas 12, 18
 y 25, con evidencia de firma en todas las páginas sin cubrir su numeración.

@@ -1,5 +1,6 @@
 using EnerfoneCRM.Data;
 using EnerfoneCRM.Models;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 
 namespace EnerfoneCRM.Services
@@ -33,6 +34,9 @@ namespace EnerfoneCRM.Services
                 SELECT 
                     c.id, 
                     c.id_empresa,
+                    c.es_renovacion, c.contrato_origen_id, c.numero_renovacion, c.renovado_por_id,
+                    c.renovacion_comisionable, c.renovacion_descartada, c.renovacion_descartada_motivo,
+                    c.renovacion_descartada_por, c.renovacion_descartada_fecha,
                     COALESCE(c.id_contrato_externo, '') as id_contrato_externo,
                     COALESCE(c.tipo, '') as tipo,
                     COALESCE(c.estado, '') as estado,
@@ -755,12 +759,14 @@ namespace EnerfoneCRM.Services
             try
             {
                 await using var context = _dbContextProvider.CreateDbContext();
-                await using var transaccion = contrato.Estado == "Baja" && context.Database.IsRelational()
+                await using var transaccion = context.Database.IsRelational()
                     ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
                     : null;
                 // Obtener el contrato existente
                 var contratoExistente = await context.Contratos.FindAsync(contrato.Id);
                 if (contratoExistente == null) return false;
+
+                await AplicarRenovacionAsync(context, contrato, contratoExistente);
 
                 contrato.HistoricoLiquidacionId = contratoExistente.HistoricoLiquidacionId;
                 if (contratoExistente.Estado == "Baja" && contrato.Estado != "Baja" &&
@@ -790,6 +796,8 @@ namespace EnerfoneCRM.Services
                 {
                     Console.WriteLine($"[ContratoService] Actualizando contrato {contrato.Id} SIN recalcular comisión (comisión manual: {contrato.Comision}€)");
                 }
+                if (contrato.EsRenovacion && contrato.RenovacionComisionable == false)
+                    contrato.Comision = 0;
 
                 // Log para depuración detallada
                 Console.WriteLine($"=== ACTUALIZANDO CONTRATO {contrato.Id} ===");
@@ -827,6 +835,10 @@ namespace EnerfoneCRM.Services
             {
                 throw;
             }
+            catch (ValidationException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 Console.WriteLine($"Error al actualizar contrato: {ex.Message}");
@@ -837,6 +849,8 @@ namespace EnerfoneCRM.Services
 
         public async Task<bool> CrearAsync(Contrato contrato)
         {
+            if (contrato.EsRenovacion || contrato.ContratoOrigenId.HasValue)
+                throw new ValidationException("Usa Renovaciones para crear un contrato vinculado al anterior.");
             try
             {
                 await using var context = _dbContextProvider.CreateDbContext();
@@ -884,14 +898,67 @@ namespace EnerfoneCRM.Services
             }
         }
 
+        internal static async Task AplicarRenovacionAsync(ApplicationDbContext context, Contrato contrato, Contrato existente)
+        {
+            contrato.EsRenovacion = existente.EsRenovacion;
+            contrato.ContratoOrigenId = existente.ContratoOrigenId;
+            contrato.NumeroRenovacion = existente.NumeroRenovacion;
+            contrato.RenovadoPorId = existente.RenovadoPorId;
+            contrato.RenovacionDescartada = existente.RenovacionDescartada;
+            contrato.RenovacionDescartadaMotivo = existente.RenovacionDescartadaMotivo;
+            contrato.RenovacionDescartadaPor = existente.RenovacionDescartadaPor;
+            contrato.RenovacionDescartadaFecha = existente.RenovacionDescartadaFecha;
+            if (!contrato.EsRenovacion) return;
+            var origen = await context.Contratos.SingleOrDefaultAsync(c => c.Id == contrato.ContratoOrigenId)
+                ?? throw new ValidationException("No se encuentra el contrato de origen de la renovación.");
+            contrato.RenovacionComisionable = !string.Equals(origen.EnComercializadora?.Trim(),
+                contrato.EnComercializadora?.Trim(), StringComparison.OrdinalIgnoreCase);
+            if (contrato.RenovacionComisionable == false) contrato.Comision = 0;
+            var config = await RenovacionesService.ConfiguracionAsync(context);
+            var documentacion = await RenovacionesService.DocumentacionAsync(context, contrato);
+            if (RenovacionesReglas.ContieneEstado(config.EstadosVisibles, contrato.Estado) &&
+                !RenovacionesReglas.ContieneEstado(config.EstadosVisibles, existente.Estado) && documentacion.Pendientes.Count > 0)
+                throw new DocumentacionRenovacionException("Completa la documentación de la renovación antes de activarla: " +
+                    string.Join(", ", documentacion.Pendientes) + ".");
+            var referencias = await context.FicherosContratos.Where(f => f.IdContrato == contrato.Id && f.TipoFichero == "DNI").ToListAsync();
+            context.FicherosContratos.RemoveRange(referencias.Where(f => f.FicheroClienteId != documentacion.DniVigente?.Id));
+            if (documentacion.DniVigente is { } dni && !referencias.Any(f => f.FicheroClienteId == dni.Id))
+                context.FicherosContratos.Add(new FicheroContrato
+                {
+                    IdContrato = contrato.Id, TipoFichero = "DNI", NombreFichero = dni.NombreArchivo,
+                    FicheroClienteId = dni.Id, NifDocumento = dni.NifDocumento,
+                    FechaValidez = dni.FechaValidez, ValidezPermanente = dni.ValidezPermanente
+                });
+            if (RenovacionesReglas.ContieneEstado(config.EstadosRenovadoFallido, contrato.Estado))
+            {
+                if (origen.RenovadoPorId == contrato.Id)
+                {
+                    origen.RenovadoPorId = null;
+                    context.HistoricoCambiosContratos.Add(RenovacionesService.Historial(origen.Id,
+                        $"Renovación {contrato.CodigoContrato} fallida: {contrato.Estado}", "Sistema"));
+                }
+            }
+            else if (origen.RenovadoPorId != contrato.Id)
+            {
+                if (origen.RenovadoPorId.HasValue)
+                    throw new ValidationException("El original ya tiene otra renovación vigente.");
+                origen.RenovadoPorId = contrato.Id;
+            }
+        }
+
         /// <summary>
         /// Calcula y asigna la comisión del contrato basándose en:
         /// 1. La comisión base de la tarifa
         /// 2. El porcentaje del usuario configurado para ese proveedor
         /// Fórmula: comision = comisionBaseTarifa * (porcentajeUsuario / 100)
         /// </summary>
-        private async Task CalcularYAsignarComisionAsync(Contrato contrato, ApplicationDbContext context)
+        internal async Task CalcularYAsignarComisionAsync(Contrato contrato, ApplicationDbContext context)
         {
+            if (contrato.EsRenovacion && contrato.RenovacionComisionable == false)
+            {
+                contrato.Comision = 0;
+                return;
+            }
             // Si no hay usuario asignado, no podemos calcular la comisión
             if (!contrato.UsuarioComercializadoraId.HasValue)
             {
@@ -1283,6 +1350,11 @@ namespace EnerfoneCRM.Services
 
             foreach (var contrato in contratos)
             {
+                if (contrato.EsRenovacion && contrato.RenovacionComisionable == false)
+                {
+                    contrato.Comision = 0;
+                    continue;
+                }
                 decimal comisionFinal = nuevaComision;
 
                 // Intentar obtener el usuario: primero por ID, luego por nombre del comercial

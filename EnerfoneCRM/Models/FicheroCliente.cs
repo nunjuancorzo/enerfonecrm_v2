@@ -28,6 +28,16 @@ namespace EnerfoneCRM.Models
         [Column("fechaCarga")]
         public DateTime? FechaCarga { get; set; }
 
+        [Column("fecha_validez", TypeName = "date")]
+        public DateTime? FechaValidez { get; set; }
+
+        [Column("validez_permanente")]
+        public bool ValidezPermanente { get; set; }
+
+        [Column("nif_documento", TypeName = "varchar(20)")]
+        [MaxLength(20)]
+        public string? NifDocumento { get; set; }
+
         // Navegación
         [ForeignKey("IdCliente")]
         public Cliente? Cliente { get; set; }

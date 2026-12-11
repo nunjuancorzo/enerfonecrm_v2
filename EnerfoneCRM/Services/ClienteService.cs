@@ -139,6 +139,7 @@ public class ClienteService
     private static List<ValidationResult> Validar(Cliente cliente)
     {
         cliente.NormalizarTelefono();
+        cliente.DniCif = DocumentoIdentidad.Normalizar(cliente.DniCif);
         var errores = new List<ValidationResult>();
         Validator.TryValidateObject(cliente, new ValidationContext(cliente), errores, validateAllProperties: true);
         return errores;

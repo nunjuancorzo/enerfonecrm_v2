@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using EnerfoneCRM.Models;
 using Microsoft.EntityFrameworkCore;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace EnerfoneCRM.Services;
 
@@ -8,6 +10,7 @@ public class OptimeService
 {
     public const long MaxTamanoArchivo = 10 * 1024 * 1024;
     public const string ExtensionesPermitidas = ".pdf,.jpg,.jpeg,.png";
+    internal const string ErrorFirmaObligatoria = "Añade tu firma para poder enviar la ficha.";
 
     private static readonly Dictionary<string, string> ContentTypes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -66,6 +69,44 @@ public class OptimeService
     {
         await using var context = _dbContextProvider.CreateDbContext();
         return await context.OptimeDocumentos.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
+    }
+
+    public async Task CrearAltaFirmadaAsync(OptimeSolicitud solicitud, IEnumerable<OptimeDocumento> documentos)
+    {
+        var lista = documentos.ToList();
+        var firmas = lista.Where(documento => documento.Tipo == OptimeDocumento.TipoFirma).ToList();
+        if (firmas.Count != 1)
+            throw new ValidationException(ErrorFirmaObligatoria);
+        ValidarFirma(firmas[0]);
+        await CrearAsync(solicitud, lista);
+    }
+
+    internal static void ValidarFirma(OptimeDocumento documento)
+    {
+        if (documento.ContentType != "image/png" || documento.Contenido is not { Length: > 0 and <= 2 * 1024 * 1024 })
+            throw new ValidationException(ErrorFirmaObligatoria);
+
+        try
+        {
+            var info = Image.Identify(documento.Contenido, out var formato);
+            if (info == null || formato.Name != "PNG" || info.Width > 2048 || info.Height > 2048)
+                throw new ValidationException(ErrorFirmaObligatoria);
+            using var imagen = Image.Load<Rgba32>(documento.Contenido);
+            for (var y = 0; y < imagen.Height; y++)
+            {
+                for (var x = 0; x < imagen.Width; x++)
+                {
+                    var pixel = imagen[x, y];
+                    if (pixel.A > 0 && (pixel.R < 255 || pixel.G < 255 || pixel.B < 255))
+                        return;
+                }
+            }
+        }
+        catch (ImageFormatException excepcion)
+        {
+            throw new ValidationException(ErrorFirmaObligatoria, excepcion);
+        }
+        throw new ValidationException(ErrorFirmaObligatoria);
     }
 
     public async Task CrearAsync(OptimeSolicitud solicitud, IEnumerable<OptimeDocumento> documentos)

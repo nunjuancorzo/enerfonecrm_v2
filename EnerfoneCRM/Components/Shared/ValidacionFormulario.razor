@@ -1,0 +1,108 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<span @ref="ancla" hidden></span>
+
+@code {
+    [CascadingParameter] public EditContext Contexto { get; set; } = default!;
+    private ValidationMessageStore mensajes = default!;
+    private ElementReference ancla;
+    private IJSObjectReference? modulo;
+    private bool enfocar;
+    private bool eliminado;
+    private DotNetObjectReference<ValidacionFormulario>? referencia;
+
+    protected override void OnInitialized()
+    {
+        mensajes = new ValidationMessageStore(Contexto);
+        Contexto.OnValidationRequested += Validar;
+        Contexto.OnFieldChanged += CambiarCampo;
+        Contexto.OnValidationStateChanged += Actualizar;
+    }
+
+    public bool ValidarCampos()
+    {
+        return Contexto.Validate();
+    }
+
+    public void MostrarError(string nombre, string mensaje)
+    {
+        var campo = CamposFormulario.Obtener(Contexto).TryGetValue(nombre, out var registrado)
+            ? registrado : new FieldIdentifier(Contexto.Model, nombre);
+        mensajes.Clear(campo);
+        mensajes.Add(campo, mensaje);
+        CamposFormulario.Obtener(Contexto)[nombre] = campo;
+        enfocar = true;
+        Contexto.NotifyValidationStateChanged();
+    }
+
+    public void Limpiar()
+    {
+        mensajes.Clear();
+        Contexto.NotifyValidationStateChanged();
+    }
+
+    public void LimpiarCampo(string nombre)
+    {
+        var campo = CamposFormulario.Obtener(Contexto).TryGetValue(nombre, out var registrado)
+            ? registrado : new FieldIdentifier(Contexto.Model, nombre);
+        mensajes.Clear(campo);
+        Contexto.NotifyValidationStateChanged();
+    }
+
+    private void Validar(object? sender, ValidationRequestedEventArgs args)
+    {
+        mensajes.Clear();
+        enfocar = true;
+    }
+
+    private void CambiarCampo(object? sender, FieldChangedEventArgs args)
+    {
+        mensajes.Clear(args.FieldIdentifier);
+        Contexto.NotifyValidationStateChanged();
+    }
+
+    private void Actualizar(object? sender, ValidationStateChangedEventArgs args) => StateHasChanged();
+
+    [JSInvokable]
+    public void CambiarCampoNativo(string nombre)
+    {
+        if (eliminado) return;
+        var campo = CamposFormulario.Obtener(Contexto).TryGetValue(nombre, out var registrado)
+            ? registrado : new FieldIdentifier(Contexto.Model, nombre);
+        Contexto.NotifyFieldChanged(campo);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        modulo ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/validacionFormulario.js?v=1.0");
+        if (eliminado) return;
+        referencia ??= DotNetObjectReference.Create(this);
+        var errores = CamposFormulario.Obtener(Contexto)
+            .Where(campo => Contexto.GetValidationMessages(campo.Value).Any())
+            .Select(campo => campo.Key).ToArray();
+        var solicitarFoco = enfocar;
+        enfocar = false;
+        await modulo.InvokeVoidAsync("actualizar", ancla, errores, solicitarFoco, referencia);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        eliminado = true;
+        Contexto.OnValidationRequested -= Validar;
+        Contexto.OnFieldChanged -= CambiarCampo;
+        Contexto.OnValidationStateChanged -= Actualizar;
+        if (modulo != null)
+        {
+            try
+            {
+                await modulo.InvokeVoidAsync("desconectar", ancla);
+                await modulo.DisposeAsync();
+            }
+            catch (JSDisconnectedException) { }
+        }
+        referencia?.Dispose();
+    }
+}

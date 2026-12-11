@@ -16,6 +16,10 @@
 {
     <div id="@errorId" class="invalid-feedback d-block" role="alert">@errorCodigoPostal</div>
 }
+@if (string.IsNullOrEmpty(errorCodigoPostal))
+{
+    <ValidationMessage For="ValueExpression" class="text-danger" />
+}
 
 @if (visible)
 {
@@ -117,6 +121,12 @@
     private string busqueda = string.Empty;
     private string error = string.Empty;
     private int paginaActual = 1;
+
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        AdditionalAttributes = CamposFormulario.Registrar(EditContext, FieldIdentifier, AdditionalAttributes);
+    }
 
     private List<CodigoPostal> Resultados => codigos.Where(codigo =>
         codigo.CodigoPostalValor.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||

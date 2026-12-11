@@ -349,6 +349,7 @@ else
                                                    @onchange="SeleccionarTodosContratosVisibles" 
                                                    checked="@(contratosFiltrados.Any() && contratosFiltrados.All(c => contratosSeleccionados.Contains(c.Id)))" />
                                         </th>
+                                        <th style="cursor: pointer;" @onclick='() => OrdenarPor("Id")'>Código</th>
                                         <th style="cursor: pointer; width: 75px;" @onclick='() => OrdenarPor("FechaCreacion")'>
                                             F. Creación
                                             @if (columnaOrden == "FechaCreacion")
@@ -401,7 +402,7 @@ else
                                     @if (contratosFiltrados == null || !contratosFiltrados.Any())
                                     {
                                         <tr>
-                                            <td colspan="11" class="text-center text-muted py-4">
+                                            <td colspan="12" class="text-center text-muted py-4">
                                                 <i class="bi bi-inbox" style="font-size: 3rem; opacity: 0.3;"></i>
                                                 <p class="mb-0 mt-2">No hay contratos registrados</p>
                                             </td>
@@ -421,6 +422,7 @@ else
                                                            @onchange="() => ToggleSeleccionContrato(contrato.Id)" 
                                                            checked="@contratosSeleccionados.Contains(contrato.Id)" />
                                                 </td>
+                                                <td data-label="Código"><small class="@textoClass">@contrato.CodigoContrato</small></td>
                                                 <td data-label="F. creación"><small class="@textoClass">@contrato.FechaCreacion?.ToString("dd/MM/yy")</small></td>
                                                 <td data-label="Estado">
                                                     <span class="badge @ObtenerColorEstado(contrato.Estado)" style="font-size: 0.75rem;">@contrato.Estado</span>
@@ -580,12 +582,13 @@ else
                         <div class="modal-header bg-warning text-dark">
                             <h5 class="modal-title">
                                 <i class="bi bi-pencil-square me-2"></i>
-                                Editar Contrato de Energía - ID: @contratoSeleccionado.Id
+                                Editar Contrato de Energía - ID: @contratoSeleccionado.CodigoContrato
                             </h5>
                             <button type="button" class="btn-close" @onclick="CerrarModal" disabled="@guardando"></button>
                         </div>
                         <EditForm Model="contratoSeleccionado" OnValidSubmit="GuardarContrato">
                             <DataAnnotationsValidator />
+                            <ValidacionFormulario @ref="validacionContrato" />
                             <div class="modal-header bg-light border-bottom">
                                 <div class="d-flex gap-2 w-100 justify-content-between">
                                     <div class="d-flex gap-2">
@@ -637,29 +640,27 @@ else
                                         <div class="row g-3 align-items-start">
                                             <div class="col-sm-6 col-xl">
                                                 <small class="text-muted">Estado</small>
-                                                <InputSelect @bind-Value="contratoSeleccionado.Estado" @bind-Value:after="OnEstadoChanged" class="form-select form-select-sm" disabled="@(!PuedeEditarCamposAdministrativos())">
+                                                <SelectorValidado @bind-Value="contratoSeleccionado.Estado" @bind-Value:after="OnEstadoChanged" class="form-select form-select-sm" disabled="@(!PuedeEditarCamposAdministrativos())">
                                                     <option value="">-- Seleccionar Estado --</option>
                                                     @foreach (var estado in estadosDisponibles)
                                                     {
                                                         <option value="@estado">@estado</option>
                                                     }
-                                                </InputSelect>
+                                                </SelectorValidado>
                                                 @if (contratoSeleccionado.Estado is "Activo" or "Baja")
                                                 {
                                                     <div class="mt-2">
                                                         @if (contratoSeleccionado.Estado == "Activo")
                                                         {
                                                             <label class="form-label small mb-1">Fecha de Activación <span class="text-danger">*</span></label>
-                                                            <input type="date" class="form-control form-control-sm" @bind="fechaActivacion" disabled="@(!PuedeEditarCampo())" />
-                                                            @if (mostrarErrorFechaActivo)
-                                                            {
-                                                                <div class="text-danger small mt-1">La fecha de activación es obligatoria</div>
-                                                            }
+                                                            <input type="date" class="form-control form-control-sm" @bind="fechaActivacion" disabled="@(!PuedeEditarCampo())"  data-validation-native="true" data-validation-field="fechaActivacion" />
+                                                            <MensajeCampo Nombre="fechaActivacion" />
                                                         }
                                                         else
                                                         {
                                                             <label class="form-label small mb-1">Fecha de baja <span class="text-danger">*</span></label>
-                                                            <input type="date" class="form-control form-control-sm" @bind="contratoSeleccionado.FechaBaja" disabled="@(!PuedeEditarCampo())" />
+                                                            <input type="date" class="form-control form-control-sm" @bind="contratoSeleccionado.FechaBaja" disabled="@(!PuedeEditarCampo())"  data-validation-native="true" data-validation-field="FechaBaja" />
+                                                            <MensajeCampo Nombre="FechaBaja" />
                                                         }
                                                     </div>
                                                 }
@@ -687,13 +688,14 @@ else
                                             {
                                                 <div class="col-sm-6 col-xl">
                                                     <small class="text-muted">Comisión (€)</small>
-                                                    <InputNumber @bind-Value="contratoSeleccionado.Comision" class="form-control form-control-sm" disabled="@(AuthService.UsuarioActual?.Rol != "Administrador" && AuthService.UsuarioActual?.Rol != "Backoffice")" />
+                                                    <NumeroValidado @bind-Value="contratoSeleccionado.Comision" class="form-control form-control-sm" disabled="@(AuthService.UsuarioActual?.Rol != "Administrador" && AuthService.UsuarioActual?.Rol != "Backoffice")" />
                                                 </div>
                                             }
                                         </div>
                                     </div>
                                 </div>
 
+                                <ResumenRenovacion Contrato="contratoSeleccionado" OnActualizado="CargarContratos" />
                                 <hr class="my-3" />
 
                                 <div class="nav nav-tabs mb-3" role="tablist" aria-label="Secciones del contrato de energía">
@@ -837,7 +839,8 @@ else
                                                     <input type="checkbox" class="form-check-input" id="chkTitularIbanDiferenteEdicion" 
                                                            @bind="contratoSeleccionado.TitularIbanDiferente" 
                                                            @bind:after="LimpiarCamposTitularIbanSiNoMarcado"
-                                                           disabled="@(!PuedeEditarCampo())" />
+                                                           disabled="@(!PuedeEditarCampo())"  data-validation-native="true" data-validation-field="TitularIbanDiferente" />
+                                                    <MensajeCampo Nombre="TitularIbanDiferente" />
                                                     <label class="form-check-label fw-bold" for="chkTitularIbanDiferenteEdicion">
                                                         El titular del IBAN es diferente al cliente
                                                     </label>
@@ -850,15 +853,15 @@ else
                                             <div class="row mb-3">
                                                 <div class="col-md-4">
                                                     <label class="form-label fw-bold">DNI Titular IBAN</label>
-                                                    <InputText @bind-Value="contratoSeleccionado.TitularIbanDni" class="form-control" placeholder="DNI/NIF/CIF" disabled="@(!PuedeEditarCampo())" />
+                                                    <TextoValidado @bind-Value="contratoSeleccionado.TitularIbanDni" class="form-control" placeholder="DNI/NIF/CIF" disabled="@(!PuedeEditarCampo())" />
                                                 </div>
                                                 <div class="col-md-4">
                                                     <label class="form-label fw-bold">Nombre Titular IBAN</label>
-                                                    <InputText @bind-Value="contratoSeleccionado.TitularIbanNombre" class="form-control" placeholder="Nombre completo" disabled="@(!PuedeEditarCampo())" />
+                                                    <TextoValidado @bind-Value="contratoSeleccionado.TitularIbanNombre" class="form-control" placeholder="Nombre completo" disabled="@(!PuedeEditarCampo())" />
                                                 </div>
                                                 <div class="col-md-4">
                                                     <label class="form-label fw-bold">Número IBAN</label>
-                                                    <InputText @bind-Value="contratoSeleccionado.TitularIbanNumero" class="form-control" placeholder="ES00 0000 0000 0000 0000 0000" disabled="@(!PuedeEditarCampo())" />
+                                                    <TextoValidado @bind-Value="contratoSeleccionado.TitularIbanNumero" class="form-control" placeholder="ES00 0000 0000 0000 0000 0000" disabled="@(!PuedeEditarCampo())" />
                                                 </div>
                                             </div>
                                         }
@@ -866,19 +869,20 @@ else
                                         <div class="row mb-3">
                                             <div class="col-md-6">
                                                 <label class="form-label fw-bold">Tipo de Operación</label>
-                                                <InputSelect @bind-Value="contratoSeleccionado.TipoOperacion" class="form-select" disabled="@(!PuedeEditarCampo())">
+                                                <SelectorValidado @bind-Value="contratoSeleccionado.TipoOperacion" class="form-select" disabled="@(!PuedeEditarCampo())">
                                                     <option value="Cambio comercializadora">Cambio comercializadora</option>
                                                     <option value="Cambio de Comercializadora con Cambio de titularidad">Cambio de Comercializadora con Cambio de titularidad</option>
                                                     <option value="Alta nueva">Alta nueva</option>
-                                                </InputSelect>
+                                                </SelectorValidado>
                                             </div>
                                             <div class="col-md-3">
                                                 <label class="form-label fw-bold">Fecha Alta</label>
-                                                <input type="date" class="form-control" @bind="contratoSeleccionado.FechaAlta" disabled="@(!PuedeEditarCampo())" />
+                                                <input type="date" class="form-control" @bind="contratoSeleccionado.FechaAlta" disabled="@(!PuedeEditarCampo())"  data-validation-native="true" data-validation-field="FechaAlta" />
+                                                <MensajeCampo Nombre="FechaAlta" />
                                             </div>
                                             <div class="col-md-3">
                                                 <label class="form-label fw-bold">ID Contrato Externo</label>
-                                                <InputText @bind-Value="contratoSeleccionado.IdContratoExterno" class="form-control" placeholder="ID comercializadora" disabled="@(!PuedeEditarCamposAdministrativos())" />
+                                                <TextoValidado @bind-Value="contratoSeleccionado.IdContratoExterno" class="form-control" placeholder="ID comercializadora" disabled="@(!PuedeEditarCamposAdministrativos())" />
                                             </div>
                                         </div>
 
@@ -896,7 +900,8 @@ else
                                         <div class="row mt-3">
                                             <div class="col-md-6">
                                                 <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" id="cargadoEnPlataforma" @bind="contratoSeleccionado.CargadoEnPlataforma" disabled="@(!PuedeEditarCamposAdministrativos())">
+                                                    <input class="form-check-input" type="checkbox" id="cargadoEnPlataforma" @bind="contratoSeleccionado.CargadoEnPlataforma" disabled="@(!PuedeEditarCamposAdministrativos())" data-validation-native="true" data-validation-field="CargadoEnPlataforma">
+                                                    <MensajeCampo Nombre="CargadoEnPlataforma" />
                                                     <label class="form-check-label" for="cargadoEnPlataforma">
                                                         <i class="bi bi-cloud-check me-1"></i><strong>Ya está cargado en la plataforma de la comercializadora</strong>
                                                     </label>
@@ -933,17 +938,19 @@ else
                                                             <input type="text" value="@contratoSeleccionado.EnCups"
                                                                    @oninput="@((e) => OnCupsInputModal(e, nameof(contratoSeleccionado.EnCups)))"
                                                                    class="form-control" placeholder="ES..."
-                                                                   disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
+                                                                   disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")"  data-validation-native="true" data-validation-field="EnCups" />
+                                                            <MensajeCampo Nombre="EnCups" />
                                                         </div>
                                                         <div class="mb-3">
                                                             <label class="form-label fw-bold">Peaje Luz</label>
-                                                            <select @bind="contratoSeleccionado.PeajeLuz" @bind:after="OnPeajeChanged" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")">
+                                                            <select @bind="contratoSeleccionado.PeajeLuz" @bind:after="OnPeajeChanged" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" data-validation-native="true" data-validation-field="PeajeLuz">
                                                                 <option value="">-- Seleccionar --</option>
                                                                 <option value="2.0">2.0</option>
                                                                 <option value="3.0">3.0</option>
                                                                 <option value="6.1">6.1</option>
                                                                 <option value="6.2">6.2</option>
                                                             </select>
+                                                            <MensajeCampo Nombre="PeajeLuz" />
                                                         </div>
                                                         
                                                         <!-- Periodos de potencia -->
@@ -955,29 +962,29 @@ else
                                                             <div class="row g-2">
                                                                 <div class="col-6 col-md-4">
                                                                     <label class="form-label small">P1</label>
-                                                                    <InputNumber @bind-Value="contratoSeleccionado.PotenciaContratadaP1" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
+                                                                    <NumeroValidado @bind-Value="contratoSeleccionado.PotenciaContratadaP1" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
                                                                 </div>
                                                                 <div class="col-6 col-md-4">
                                                                     <label class="form-label small">P2</label>
-                                                                    <InputNumber @bind-Value="contratoSeleccionado.PotenciaContratadaP2" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
+                                                                    <NumeroValidado @bind-Value="contratoSeleccionado.PotenciaContratadaP2" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
                                                                 </div>
                                                                 @if (numPeriodos > 2)
                                                                 {
                                                                     <div class="col-6 col-md-4">
                                                                         <label class="form-label small">P3</label>
-                                                                        <InputNumber @bind-Value="contratoSeleccionado.PotenciaContratadaP3" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
+                                                                        <NumeroValidado @bind-Value="contratoSeleccionado.PotenciaContratadaP3" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
                                                                     </div>
                                                                     <div class="col-6 col-md-4">
                                                                         <label class="form-label small">P4</label>
-                                                                        <InputNumber @bind-Value="contratoSeleccionado.PotenciaContratadaP4" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
+                                                                        <NumeroValidado @bind-Value="contratoSeleccionado.PotenciaContratadaP4" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
                                                                     </div>
                                                                     <div class="col-6 col-md-4">
                                                                         <label class="form-label small">P5</label>
-                                                                        <InputNumber @bind-Value="contratoSeleccionado.PotenciaContratadaP5" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
+                                                                        <NumeroValidado @bind-Value="contratoSeleccionado.PotenciaContratadaP5" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
                                                                     </div>
                                                                     <div class="col-6 col-md-4">
                                                                         <label class="form-label small">P6</label>
-                                                                        <InputNumber @bind-Value="contratoSeleccionado.PotenciaContratadaP6" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
+                                                                        <NumeroValidado @bind-Value="contratoSeleccionado.PotenciaContratadaP6" class="form-control form-control-sm" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
                                                                     </div>
                                                                 }
                                                             </div>
@@ -985,7 +992,7 @@ else
                                                         
                                                         <div class="mb-3">
                                                             <label class="form-label fw-bold">Consumo Anual Luz (kWh)</label>
-                                                            <InputNumber @bind-Value="contratoSeleccionado.ConsumoAnual" class="form-control" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
+                                                            <NumeroValidado @bind-Value="contratoSeleccionado.ConsumoAnual" class="form-control" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" />
                                                         </div>
 
                                                         <div class="mb-3">
@@ -993,36 +1000,38 @@ else
                                                             <select value="@contratoSeleccionado.EnTarifa"
                                                                     @onchange="OnTarifaLuzChanged"
                                                                     class="form-select"
-                                                                    disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas" || string.IsNullOrEmpty(contratoSeleccionado.EnComercializadora))">
+                                                                    disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas" || string.IsNullOrEmpty(contratoSeleccionado.EnComercializadora))" data-validation-native="true" data-validation-field="EnTarifa">
                                                                 <option value="">Seleccionar tarifa...</option>
                                                                 @foreach (var tarifa in tarifasLuzDisponibles)
                                                                 {
                                                                     <option value="@tarifa.Nombre">@tarifa.Nombre</option>
                                                                 }
                                                             </select>
+                                                            <MensajeCampo Nombre="EnTarifa" />
                                                         </div>
 
                                                         <div class="mb-3">
                                                             <label class="form-label fw-bold">Servicio Luz (opcional)</label>
-                                                            <select @bind="contratoSeleccionado.ServicioId" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")">
+                                                            <select @bind="contratoSeleccionado.ServicioId" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")" data-validation-native="true" data-validation-field="ServicioId">
                                                                 <option value="">Sin servicio</option>
                                                                 @foreach (var servicio in serviciosDisponibles)
                                                                 {
                                                                     <option value="@servicio.Id">@servicio.NombreServicio - @servicio.Precio€</option>
                                                                 }
                                                             </select>
+                                                            <MensajeCampo Nombre="ServicioId" />
                                                         </div>
 
                                                         <div class="mb-0">
                                                             <label class="form-label fw-bold">Estado Servicio Luz</label>
-                                                            <InputSelect @bind-Value="contratoSeleccionado.EstadoServicio" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")">
+                                                            <SelectorValidado @bind-Value="contratoSeleccionado.EstadoServicio" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Gas")">
                                                                 <option value="">-- Seleccionar Estado --</option>
                                                                 @foreach (var estado in estadosDisponibles)
                                                                 {
                                                                     <option value="@estado">@estado</option>
                                                                 }
                                                                 <option value="No quiere">No quiere</option>
-                                                            </InputSelect>
+                                                            </SelectorValidado>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1040,11 +1049,12 @@ else
                                                             <input type="text" value="@contratoSeleccionado.EnCupsGas"
                                                                    @oninput="@((e) => OnCupsInputModal(e, nameof(contratoSeleccionado.EnCupsGas)))"
                                                                    class="form-control" placeholder="ES..."
-                                                                   disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")" />
+                                                                   disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")"  data-validation-native="true" data-validation-field="EnCupsGas" />
+                                                            <MensajeCampo Nombre="EnCupsGas" />
                                                         </div>
                                                         <div class="mb-3">
                                                             <label class="form-label fw-bold">Peaje Gas</label>
-                                                            <select @bind="contratoSeleccionado.PeajeGas" @bind:after="OnPeajeChanged" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")">
+                                                            <select @bind="contratoSeleccionado.PeajeGas" @bind:after="OnPeajeChanged" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")" data-validation-native="true" data-validation-field="PeajeGas">
                                                                 <option value="">-- Seleccionar --</option>
                                                                 <option value="RL1">RL1</option>
                                                                 <option value="RL2">RL2</option>
@@ -1053,10 +1063,11 @@ else
                                                                 <option value="RL5">RL5</option>
                                                                 <option value="RL6">RL6</option>
                                                             </select>
+                                                            <MensajeCampo Nombre="PeajeGas" />
                                                         </div>
                                                         <div class="mb-3">
                                                             <label class="form-label fw-bold">Consumo Anual Gas (kWh)</label>
-                                                            <InputNumber @bind-Value="contratoSeleccionado.ConsumoAnualGas" class="form-control" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")" />
+                                                            <NumeroValidado @bind-Value="contratoSeleccionado.ConsumoAnualGas" class="form-control" step="0.01" placeholder="0.00" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")" />
                                                         </div>
 
                                                         <div class="mb-3">
@@ -1064,36 +1075,38 @@ else
                                                             <select value="@contratoSeleccionado.EnTarifaGas"
                                                                     @onchange="OnTarifaGasChanged"
                                                                     class="form-select"
-                                                                    disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz" || string.IsNullOrEmpty(contratoSeleccionado.EnComercializadora))">
+                                                                    disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz" || string.IsNullOrEmpty(contratoSeleccionado.EnComercializadora))" data-validation-native="true" data-validation-field="EnTarifaGas">
                                                                 <option value="">Seleccionar tarifa...</option>
                                                                 @foreach (var tarifa in tarifasGasDisponibles)
                                                                 {
                                                                     <option value="@tarifa.Nombre">@tarifa.Nombre</option>
                                                                 }
                                                             </select>
+                                                            <MensajeCampo Nombre="EnTarifaGas" />
                                                         </div>
 
                                                         <div class="mb-3">
                                                             <label class="form-label fw-bold">Servicio Gas (opcional)</label>
-                                                            <select @bind="contratoSeleccionado.ServicioGasId" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")">
+                                                            <select @bind="contratoSeleccionado.ServicioGasId" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")" data-validation-native="true" data-validation-field="ServicioGasId">
                                                                 <option value="">Sin servicio</option>
                                                                 @foreach (var servicio in serviciosGasDisponibles)
                                                                 {
                                                                     <option value="@servicio.Id">@servicio.NombreServicio - @servicio.Precio€</option>
                                                                 }
                                                             </select>
+                                                            <MensajeCampo Nombre="ServicioGasId" />
                                                         </div>
 
                                                         <div class="mb-0">
                                                             <label class="form-label fw-bold">Estado Servicio Gas</label>
-                                                            <InputSelect @bind-Value="contratoSeleccionado.EstadoServicioGas" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")">
+                                                            <SelectorValidado @bind-Value="contratoSeleccionado.EstadoServicioGas" class="form-select" disabled="@(!PuedeEditarCampo() || tipoContratacion == "Luz")">
                                                                 <option value="">-- Seleccionar Estado --</option>
                                                                 @foreach (var estado in estadosDisponibles)
                                                                 {
                                                                     <option value="@estado">@estado</option>
                                                                 }
                                                                 <option value="No quiere">No quiere</option>
-                                                            </InputSelect>
+                                                            </SelectorValidado>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1115,19 +1128,20 @@ else
                                                             <select @bind="contratoSeleccionado.EnComercializadora"
                                                                     @bind:after="OnComercializadoraChanged"
                                                                     class="form-select"
-                                                                    disabled="@(!PuedeEditarCampo())">
+                                                                    disabled="@(!PuedeEditarCampo())" data-validation-native="true" data-validation-field="EnComercializadora">
                                                                 <option value="">Seleccionar comercializadora...</option>
                                                                 @foreach (var comercializadora in comercializadoras)
                                                                 {
                                                                     <option value="@comercializadora">@comercializadora</option>
                                                                 }
                                                             </select>
+                                                            <MensajeCampo Nombre="EnComercializadora" />
                                                         </div>
                                                         @if (contratoSeleccionado.Id > 0 && PuedeMostrarComision(contratoSeleccionado.Estado))
                                                         {
                                                             <div class="mb-3">
                                                                 <label class="form-label fw-bold">Comisión (€)</label>
-                                                                <InputNumber @bind-Value="contratoSeleccionado.Comision" class="form-control" disabled="@(AuthService.UsuarioActual?.Rol != "Administrador" && AuthService.UsuarioActual?.Rol != "Backoffice")" />
+                                                                <NumeroValidado @bind-Value="contratoSeleccionado.Comision" class="form-control" disabled="@(AuthService.UsuarioActual?.Rol != "Administrador" && AuthService.UsuarioActual?.Rol != "Backoffice")" />
                                                                 @if (AuthService.UsuarioActual?.Rol == "Administrador" || AuthService.UsuarioActual?.Rol == "Backoffice")
                                                                 {
                                                                     <small class="text-muted">Editable manualmente por tu rol</small>
@@ -1229,7 +1243,7 @@ else
                                         <div class="row mb-3">
                                             <div class="col-md-4">
                                                 <label class="form-label fw-bold">Tipo de Vía</label>
-                                                <select class="form-select" @bind="contratoSeleccionado.TipoViaInstalacion" disabled="@(!PuedeEditarCampo())">
+                                                <select class="form-select" @bind="contratoSeleccionado.TipoViaInstalacion" disabled="@(!PuedeEditarCampo())" data-validation-native="true" data-validation-field="TipoViaInstalacion">
                                                     <option value="">-- Seleccionar --</option>
                                                     <option value="CALLE">CALLE</option>
                                                     <option value="AVENIDA">AVENIDA</option>
@@ -1241,28 +1255,29 @@ else
                                                     <option value="EDIFICIO">EDIFICIO</option>
                                                     <option value="LUGAR">LUGAR</option>
                                                 </select>
+                                                <MensajeCampo Nombre="TipoViaInstalacion" />
                                             </div>
                                             <div class="col-md-8">
                                                 <label class="form-label fw-bold">Dirección</label>
-                                                <InputText class="form-control" @bind-Value="contratoSeleccionado.DireccionInstalacionAlarma" placeholder="Nombre de la calle" disabled="@(!PuedeEditarCampo())" />
+                                                <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.DireccionInstalacionAlarma" placeholder="Nombre de la calle" disabled="@(!PuedeEditarCampo())" />
                                             </div>
                                             <div class="col-md-4">
                                                 <label class="form-label fw-bold">Número</label>
-                                                <InputText class="form-control" @bind-Value="contratoSeleccionado.NumeroInstalacion" placeholder="Nº" disabled="@(!PuedeEditarCampo())" />
+                                                <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.NumeroInstalacion" placeholder="Nº" disabled="@(!PuedeEditarCampo())" />
                                             </div>
                                         </div>
                                         <div class="row mb-3">
                                             <div class="col-md-3">
                                                 <label class="form-label fw-bold">Escalera <small class="text-muted">(opcional)</small></label>
-                                                <InputText class="form-control" @bind-Value="contratoSeleccionado.EscaleraInstalacion" placeholder="Esc." disabled="@(!PuedeEditarCampo())" />
+                                                <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.EscaleraInstalacion" placeholder="Esc." disabled="@(!PuedeEditarCampo())" />
                                             </div>
                                             <div class="col-md-3">
                                                 <label class="form-label fw-bold">Piso <small class="text-muted">(opcional)</small></label>
-                                                <InputText class="form-control" @bind-Value="contratoSeleccionado.PisoInstalacion" placeholder="Piso" disabled="@(!PuedeEditarCampo())" />
+                                                <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.PisoInstalacion" placeholder="Piso" disabled="@(!PuedeEditarCampo())" />
                                             </div>
                                             <div class="col-md-3">
                                                 <label class="form-label fw-bold">Puerta <small class="text-muted">(opcional)</small></label>
-                                                <InputText class="form-control" @bind-Value="contratoSeleccionado.PuertaInstalacion" placeholder="Puerta" disabled="@(!PuedeEditarCampo())" />
+                                                <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.PuertaInstalacion" placeholder="Puerta" disabled="@(!PuedeEditarCampo())" />
                                             </div>
                                             <div class="col-md-3">
                                                 <label class="form-label fw-bold">Código Postal</label>
@@ -1281,15 +1296,15 @@ else
                                         <div class="row mb-0">
                                             <div class="col-md-4">
                                                 <label class="form-label fw-bold">Aclarador <small class="text-muted">(opcional)</small></label>
-                                                <InputText class="form-control" @bind-Value="contratoSeleccionado.AclaradorInstalacion" placeholder="Información adicional de la dirección" disabled="@(!PuedeEditarCampo())" />
+                                                <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.AclaradorInstalacion" placeholder="Información adicional de la dirección" disabled="@(!PuedeEditarCampo())" />
                                             </div>
                                             <div class="col-md-4">
                                                 <label class="form-label fw-bold">Localidad</label>
-                                                <InputText class="form-control" @bind-Value="contratoSeleccionado.LocalidadInstalacion" placeholder="Localidad" disabled="@(!PuedeEditarCampo())" />
+                                                <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.LocalidadInstalacion" placeholder="Localidad" disabled="@(!PuedeEditarCampo())" />
                                             </div>
                                             <div class="col-md-4">
                                                 <label class="form-label fw-bold">Provincia</label>
-                                                <InputText class="form-control" @bind-Value="contratoSeleccionado.ProvinciaInstalacion" placeholder="Provincia" disabled="@(!PuedeEditarCampo())" />
+                                                <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.ProvinciaInstalacion" placeholder="Provincia" disabled="@(!PuedeEditarCampo())" />
                                             </div>
                                         </div>
                                     </div>
@@ -1302,6 +1317,10 @@ else
                                     </div>
                                     <div class="card-body">
                                         <FirmaContratoPanel ContratoId="contratoSeleccionado.Id" />
+                                        @if (contratoSeleccionado.EsRenovacion)
+                                        {
+                                            <DocumentacionRenovacion Contrato="contratoSeleccionado" Validacion="validacionContrato" />
+                                        }
                                         @* Sección de Archivos del Cliente (Solo lectura) *@
                                         @if (contratoSeleccionado.IdCliente.HasValue && contratoSeleccionado.IdCliente.Value > 0)
                                         {
@@ -1432,7 +1451,8 @@ else
                                     <div class="row mb-3">
                                         <div class="col-12">
                                             <label class="form-label fw-bold">Adjuntar Factura</label>
-                                            <InputFile OnChange="CargarFactura" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" />
+                                            <InputFile OnChange="CargarFactura" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"  data-validation-field="Facturas" />
+                                            <MensajeCampo Nombre="Facturas" />
                                             <small class="text-muted">Formatos permitidos: PDF, JPG, PNG, DOC, DOCX (máx. 10MB)</small>
                                         </div>
                                     </div>
@@ -1684,13 +1704,13 @@ else
                             </p>
                             <div class="mb-3">
                                 <label class="form-label fw-bold">Nuevo Estado</label>
-                                <InputSelect @bind-Value="nuevoEstadoMasivo" class="form-select" disabled="@guardando">
+                                <SelectorValidado @bind-Value="nuevoEstadoMasivo" class="form-select" disabled="@guardando">
                                     <option value="">Seleccionar estado...</option>
                                     @foreach (var estado in estadosDisponibles)
                                     {
                                         <option value="@estado">@estado</option>
                                     }
-                                </InputSelect>
+                                </SelectorValidado>
                             </div>
                             <CamposCambioEstadoMasivo Estado="@nuevoEstadoMasivo" Cambios="cambiosEstadoMasivo" Guardando="guardando" />
                             <div class="alert alert-info mb-0">
@@ -1889,6 +1909,7 @@ else
 }
 
 @code {
+    private ValidacionFormulario? validacionContrato;
     [SupplyParameterFromQuery(Name = "crear")]
     public bool AbrirCrearContrato { get; set; }
     
@@ -2018,7 +2039,6 @@ else
     private string errorCambioEstadoMasivo = string.Empty;
     private string tipoContratacion = "Luz";
     // Activación de contratos
-    private bool mostrarErrorFechaActivo = false;
     private DateTime? fechaActivacion;
     private string observacionesActivacion = string.Empty;
     private string estadoAnterior = string.Empty;
@@ -2684,6 +2704,7 @@ else
             listaTemp = campoBusqueda switch
             {
                 "ID" => listaTemp.Where(c => 
+                    c.CodigoContrato.Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase) ||
                     c.Id.ToString().Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase)
                 ).ToList(),
                 
@@ -2719,6 +2740,7 @@ else
                 
                 // Búsqueda en todos los campos
                 _ => listaTemp.Where(c =>
+                    c.CodigoContrato.Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase) ||
                     c.Id.ToString().Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase) ||
                     (c.Estado != null && c.Estado.Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase)) ||
                     (c.EnComercializadora != null && c.EnComercializadora.Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase)) ||
@@ -2972,7 +2994,7 @@ else
             // Datos - usar contratosParaPaginar que contiene todos los filtrados (sin paginación)
             foreach (var contrato in contratosParaPaginar)
             {
-                csv.AppendLine($"\"{contrato.Id}\"," +
+                csv.AppendLine($"\"{contrato.CodigoContrato}\"," +
                     $"\"{contrato.IdContratoExterno}\"," +
                     $"\"{contrato.FechaCreacion?.ToString("dd/MM/yyyy")}\"," +
                     $"\"{contrato.FechaActivo?.ToString("dd/MM/yyyy")}\"," +
@@ -3040,7 +3062,7 @@ else
             int row = 2;
             foreach (var contrato in contratosParaPaginar)
             {
-                worksheet.Cell(row, 1).Value = contrato.Id;
+                worksheet.Cell(row, 1).Value = contrato.CodigoContrato;
                 worksheet.Cell(row, 2).Value = contrato.IdContratoExterno ?? "";
                 worksheet.Cell(row, 3).Value = contrato.FechaCreacion?.ToString("dd/MM/yyyy") ?? "";
                 worksheet.Cell(row, 4).Value = contrato.FechaActivo?.ToString("dd/MM/yyyy") ?? "";
@@ -3112,14 +3134,21 @@ else
         usarDireccionClienteEdicion = false;
         
         fechaActivacion = contrato.FechaActivo;
-        mostrarErrorFechaActivo = false;
-        
         // Cargar observaciones del estado si existen
         observacionesActivacion = contrato.ObservacionesEstado ?? string.Empty;
 
         contratoSeleccionado = new Contrato
         {
             Id = contrato.Id,
+            EsRenovacion = contrato.EsRenovacion,
+            ContratoOrigenId = contrato.ContratoOrigenId,
+            NumeroRenovacion = contrato.NumeroRenovacion,
+            RenovadoPorId = contrato.RenovadoPorId,
+            RenovacionComisionable = contrato.RenovacionComisionable,
+            RenovacionDescartada = contrato.RenovacionDescartada,
+            RenovacionDescartadaMotivo = contrato.RenovacionDescartadaMotivo,
+            RenovacionDescartadaPor = contrato.RenovacionDescartadaPor,
+            RenovacionDescartadaFecha = contrato.RenovacionDescartadaFecha,
             IdContratoExterno = contrato.IdContratoExterno,
             Tipo = contrato.Tipo,
             Estado = contrato.Estado,
@@ -3362,7 +3391,6 @@ else
         facturasPendientes = new();
         facturasContrato = new();
         fechaActivacion = null;
-        mostrarErrorFechaActivo = false;
         observacionesActivacion = string.Empty;
         estadoAnterior = string.Empty;
         mensajeError = string.Empty;
@@ -3377,7 +3405,6 @@ else
         if (contratoSeleccionado.Estado == "Baja")
             contratoSeleccionado.FechaBaja ??= DateTime.Today;
 
-        mostrarErrorFechaActivo = false;
     }
 
     private async Task OnUsuarioComercializadoraChanged(ChangeEventArgs e)
@@ -3483,6 +3510,15 @@ else
 
             var ahora = DateTime.Now;
             copia.Id = 0;
+            copia.EsRenovacion = false;
+            copia.ContratoOrigenId = null;
+            copia.NumeroRenovacion = 0;
+            copia.RenovadoPorId = null;
+            copia.RenovacionComisionable = null;
+            copia.RenovacionDescartada = false;
+            copia.RenovacionDescartadaMotivo = null;
+            copia.RenovacionDescartadaPor = null;
+            copia.RenovacionDescartadaFecha = null;
             copia.Estado = "Pte Carga";
             copia.IdContratoExterno = string.Empty;
             copia.FechaCreacion = ahora;
@@ -3536,6 +3572,9 @@ else
     private async Task EjecutarGuardadoContrato()
     {
         if (contratoSeleccionado == null) return;
+        mensajeError = string.Empty;
+        validacionContrato?.Limpiar();
+        if (validacionContrato != null && !validacionContrato.ValidarCampos()) return;
 
         var originalCups = contratos.FirstOrDefault(c => c.Id == contratoSeleccionado.Id);
         if (contratoSeleccionado.EnCups != originalCups?.EnCups)
@@ -3544,6 +3583,7 @@ else
             if (!Cups.EsValido(contratoSeleccionado.EnCups))
             {
                 mensajeError = "El CUPS Luz debe tener un formato válido: ES, 16 dígitos, 2 letras y, opcionalmente, 2 caracteres alfanuméricos.";
+                validacionContrato?.MostrarError(nameof(Contrato.EnCups), mensajeError);
                 return;
             }
         }
@@ -3553,6 +3593,7 @@ else
             if (!Cups.EsValido(contratoSeleccionado.EnCupsGas))
             {
                 mensajeError = "El CUPS Gas debe tener un formato válido: ES, 16 dígitos, 2 letras y, opcionalmente, 2 caracteres alfanuméricos.";
+                validacionContrato?.MostrarError(nameof(Contrato.EnCupsGas), mensajeError);
                 return;
             }
         }
@@ -3561,6 +3602,7 @@ else
         if (string.IsNullOrWhiteSpace(contratoSeleccionado.EnComercializadora))
         {
             mensajeError = "La comercializadora es obligatoria";
+            validacionContrato?.MostrarError(nameof(Contrato.EnComercializadora), mensajeError);
             return;
         }
         
@@ -3571,16 +3613,16 @@ else
         {
             if (!fechaActivacion.HasValue)
             {
-                mostrarErrorFechaActivo = true;
                 mensajeError = "La fecha de activación es obligatoria cuando el estado es Activo";
+                validacionContrato?.MostrarError("fechaActivacion", mensajeError);
                 return;
             }
-            mostrarErrorFechaActivo = false;
         }
 
         if (contratoSeleccionado.Estado == "Baja" && !contratoSeleccionado.FechaBaja.HasValue)
         {
             mensajeError = "La fecha de baja es obligatoria cuando el estado es Baja";
+            validacionContrato?.MostrarError(nameof(Contrato.FechaBaja), mensajeError);
             return;
         }
 
@@ -3590,16 +3632,19 @@ else
             if (string.IsNullOrWhiteSpace(contratoSeleccionado.TitularIbanDni))
             {
                 mensajeError = "El DNI del titular IBAN es obligatorio";
+                validacionContrato?.MostrarError(nameof(Contrato.TitularIbanDni), mensajeError);
                 return;
             }
             if (string.IsNullOrWhiteSpace(contratoSeleccionado.TitularIbanNombre))
             {
                 mensajeError = "El nombre del titular IBAN es obligatorio";
+                validacionContrato?.MostrarError(nameof(Contrato.TitularIbanNombre), mensajeError);
                 return;
             }
             if (string.IsNullOrWhiteSpace(contratoSeleccionado.TitularIbanNumero))
             {
                 mensajeError = "El número IBAN es obligatorio";
+                validacionContrato?.MostrarError(nameof(Contrato.TitularIbanNumero), mensajeError);
                 return;
             }
         }
@@ -3741,6 +3786,11 @@ else
                 mensajeError = "Error al actualizar el contrato";
             }
         }
+        catch (DocumentacionRenovacionException ex)
+        {
+            mensajeError = ex.Message;
+            validacionContrato?.MostrarError("Documentacion", mensajeError);
+        }
         catch (Exception ex)
         {
             mensajeError = $"Error: {ex.Message}";
@@ -3762,6 +3812,8 @@ else
             (requiereTarifaGas && string.IsNullOrWhiteSpace(contratoSeleccionado.EnTarifaGas)))
         {
             mensajeError = "La tarifa es obligatoria";
+            validacionContrato?.MostrarError(requiereTarifaLuz && string.IsNullOrWhiteSpace(contratoSeleccionado.EnTarifa)
+                ? nameof(Contrato.EnTarifa) : nameof(Contrato.EnTarifaGas), mensajeError);
             return false;
         }
 
@@ -4128,6 +4180,7 @@ else
 
     private async Task CargarFactura(InputFileChangeEventArgs e)
     {
+        validacionContrato?.LimpiarCampo("Facturas");
         if (contratoSeleccionado == null) return;
 
         try
@@ -4136,6 +4189,7 @@ else
             if (archivo.Size > 10 * 1024 * 1024)
             {
                 mensajeError = "El archivo no debe superar los 10MB";
+                validacionContrato?.MostrarError("Facturas", mensajeError);
                 return;
             }
 
@@ -4168,11 +4222,13 @@ else
             else
             {
                 mensajeError = resultado.mensaje;
+                validacionContrato?.MostrarError("Facturas", mensajeError);
             }
         }
         catch (Exception ex)
         {
             mensajeError = $"Error al cargar el archivo: {ex.Message}";
+            validacionContrato?.MostrarError("Facturas", mensajeError);
         }
     }
 

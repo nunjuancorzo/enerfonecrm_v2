@@ -508,13 +508,13 @@ else
                             }
                             <p><strong>Contratos seleccionados:</strong> @contratosSeleccionados.Count</p>
                             <label class="form-label fw-bold">Nuevo estado</label>
-                            <InputSelect @bind-Value="nuevoEstadoMasivo" class="form-select" disabled="@guardando">
+                            <SelectorValidado @bind-Value="nuevoEstadoMasivo" class="form-select" disabled="@guardando">
                                 <option value="">Seleccionar estado...</option>
                                 @foreach (var estado in estadosDisponibles)
                                 {
                                     <option value="@estado">@estado</option>
                                 }
-                            </InputSelect>
+                            </SelectorValidado>
                             <CamposCambioEstadoMasivo Estado="@nuevoEstadoMasivo" Cambios="cambiosEstadoMasivo" Guardando="guardando" />
                         </div>
                         <div class="modal-footer">
@@ -547,6 +547,7 @@ else
                         </div>
                         <EditForm Model="contratoSeleccionado" OnValidSubmit="GuardarContrato">
                             <DataAnnotationsValidator />
+                            <ValidacionFormulario @ref="validacionContrato" />
                             <div class="modal-header bg-light border-bottom">
                                 <div class="d-flex gap-2 w-100 justify-content-between">
                                     <div class="d-flex gap-2">
@@ -581,29 +582,27 @@ else
                                         <div class="row g-3 align-items-start">
                                             <div class="col-sm-6 col-xl">
                                                 <small class="text-muted">Estado</small>
-                                                <InputSelect @bind-Value="contratoSeleccionado.Estado" @bind-Value:after="OnEstadoChanged" class="form-select form-select-sm" disabled="@(!PuedeEditarCamposAdministrativos())">
+                                                <SelectorValidado @bind-Value="contratoSeleccionado.Estado" @bind-Value:after="OnEstadoChanged" class="form-select form-select-sm" disabled="@(!PuedeEditarCamposAdministrativos())">
                                                     <option value="">-- Seleccionar Estado --</option>
                                                     @foreach (var estado in estadosDisponibles)
                                                     {
                                                         <option value="@estado">@estado</option>
                                                     }
-                                                </InputSelect>
+                                                </SelectorValidado>
                                                 @if (contratoSeleccionado.Estado is "Activo" or "Baja")
                                                 {
                                                     <div class="mt-2">
                                                         @if (contratoSeleccionado.Estado == "Activo")
                                                         {
                                                             <label class="form-label small mb-1">Fecha de Activación <span class="text-danger">*</span></label>
-                                                            <input type="date" class="form-control form-control-sm" @bind="fechaActivacion" disabled="@(!PuedeEditar())" />
-                                                            @if (mostrarErrorFechaActivo)
-                                                            {
-                                                                <div class="text-danger small mt-1">La fecha de activación es obligatoria</div>
-                                                            }
+                                                            <input type="date" class="form-control form-control-sm" @bind="fechaActivacion" disabled="@(!PuedeEditar())"  data-validation-native="true" data-validation-field="fechaActivacion" />
+                                                            <MensajeCampo Nombre="fechaActivacion" />
                                                         }
                                                         else
                                                         {
                                                             <label class="form-label small mb-1">Fecha de baja <span class="text-danger">*</span></label>
-                                                            <input type="date" class="form-control form-control-sm" @bind="contratoSeleccionado.FechaBaja" disabled="@(!PuedeEditar())" />
+                                                            <input type="date" class="form-control form-control-sm" @bind="contratoSeleccionado.FechaBaja" disabled="@(!PuedeEditar())"  data-validation-native="true" data-validation-field="FechaBaja" />
+                                                            <MensajeCampo Nombre="FechaBaja" />
                                                         }
                                                     </div>
                                                 }
@@ -615,7 +614,8 @@ else
                                                 {
                                                     <div class="mt-2">
                                                         <label class="form-label small mb-1">Observaciones (opcional)</label>
-                                                        <textarea class="form-control form-control-sm" rows="1" @bind="contratoSeleccionado.ObservacionesEstado" disabled="@(!PuedeEditar())"></textarea>
+                                                        <textarea class="form-control form-control-sm" rows="1" @bind="contratoSeleccionado.ObservacionesEstado" disabled="@(!PuedeEditar())" data-validation-native="true" data-validation-field="ObservacionesEstado"></textarea>
+                                                        <MensajeCampo Nombre="ObservacionesEstado" />
                                                     </div>
                                                 }
                                             </div>
@@ -631,7 +631,7 @@ else
                                             {
                                                 <div class="col-sm-6 col-xl">
                                                     <small class="text-muted">Comisión (€)</small>
-                                                    <InputNumber @bind-Value="contratoSeleccionado.Comision" class="form-control form-control-sm" step="0.01" disabled="@(AuthService.UsuarioActual?.Rol != "Administrador" && AuthService.UsuarioActual?.Rol != "Backoffice")" />
+                                                    <NumeroValidado @bind-Value="contratoSeleccionado.Comision" class="form-control form-control-sm" step="0.01" disabled="@(AuthService.UsuarioActual?.Rol != "Administrador" && AuthService.UsuarioActual?.Rol != "Backoffice")" />
                                                 </div>
                                             }
                                         </div>
@@ -651,14 +651,15 @@ else
                                 <div class="row mb-3">
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold"><i class="bi bi-calendar-event me-1"></i>Fecha Alta</label>
-                                        <input type="date" class="form-control" @bind="contratoSeleccionado.FechaAlta" disabled="@(!PuedeEditar())" />
+                                        <input type="date" class="form-control" @bind="contratoSeleccionado.FechaAlta" disabled="@(!PuedeEditar())"  data-validation-native="true" data-validation-field="FechaAlta" />
+                                        <MensajeCampo Nombre="FechaAlta" />
                                     </div>
                                 </div>
 
                                 <div class="row mb-3">
                                     <div class="col-md-6">
                                         <label class="form-label fw-bold"><i class="bi bi-tag me-1"></i>ID Contrato Externo</label>
-                                        <InputText @bind-Value="contratoSeleccionado.IdContratoExterno" class="form-control" placeholder="ID de la empresa" disabled="@(!PuedeEditarCamposAdministrativos())" />
+                                        <TextoValidado @bind-Value="contratoSeleccionado.IdContratoExterno" class="form-control" placeholder="ID de la empresa" disabled="@(!PuedeEditarCamposAdministrativos())" />
                                     </div>
                                 </div>
 
@@ -670,13 +671,14 @@ else
                                     <div class="col-md-6">
                                         <div class="mb-3">
                                             <label class="form-label fw-bold">Cliente</label>
-                                            <select class="form-select" @bind="contratoSeleccionado.IdCliente" @bind:after="OnClienteChanged">
+                                            <select class="form-select" @bind="contratoSeleccionado.IdCliente" @bind:after="OnClienteChanged" data-validation-native="true" data-validation-field="IdCliente">
                                                 <option value="">-- Seleccione un cliente --</option>
                                                 @foreach (var cliente in clientes)
                                                 {
                                                     <option value="@cliente.Id">@cliente.Nombre @(cliente.FechaAlta.HasValue ? $"- {cliente.FechaAlta.Value:dd/MM/yyyy}" : "")</option>
                                                 }
                                             </select>
+                                            <MensajeCampo Nombre="IdCliente" />
                                         </div>
                                     </div>
                                     <div class="col-md-6">
@@ -783,7 +785,7 @@ else
                                         }
                                         else
                                         {
-                                            <InputText class="form-control" @bind-Value="contratoSeleccionado.Comercial" readonly />
+                                            <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.Comercial" readonly />
                                         }
                                     </div>
                                 </div>
@@ -791,7 +793,8 @@ else
                                 <div class="row mb-3">
                                     <div class="col-md-6">
                                         <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="cargadoEnPlataformaAlarma" @bind="contratoSeleccionado.CargadoEnPlataforma" disabled="@(!PuedeEditarCamposAdministrativos())">
+                                            <input class="form-check-input" type="checkbox" id="cargadoEnPlataformaAlarma" @bind="contratoSeleccionado.CargadoEnPlataforma" disabled="@(!PuedeEditarCamposAdministrativos())" data-validation-native="true" data-validation-field="CargadoEnPlataforma">
+                                            <MensajeCampo Nombre="CargadoEnPlataforma" />
                                             <label class="form-check-label" for="cargadoEnPlataformaAlarma">
                                                 <i class="bi bi-cloud-check me-1"></i><strong>Ya está cargado en la plataforma de la empresa</strong>
                                             </label>
@@ -806,7 +809,8 @@ else
                                         <div class="form-check">
                                             <input class="form-check-input" type="checkbox" id="chkTitularIbanDiferenteEdicionAlarma" 
                                                    @bind="contratoSeleccionado.TitularIbanDiferente"
-                                                   @bind:after="LimpiarCamposTitularIbanSiNoMarcado">
+                                                   @bind:after="LimpiarCamposTitularIbanSiNoMarcado" data-validation-native="true" data-validation-field="TitularIbanDiferente">
+                                            <MensajeCampo Nombre="TitularIbanDiferente" />
                                             <label class="form-check-label fw-bold" for="chkTitularIbanDiferenteEdicionAlarma">
                                                 Titular IBAN Diferente
                                             </label>
@@ -819,15 +823,15 @@ else
                                     <div class="row mb-3">
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">DNI Titular IBAN <span class="text-danger">*</span></label>
-                                            <InputText @bind-Value="contratoSeleccionado.TitularIbanDni" class="form-control" placeholder="DNI/NIE" />
+                                            <TextoValidado @bind-Value="contratoSeleccionado.TitularIbanDni" class="form-control" placeholder="DNI/NIE" />
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Nombre Titular IBAN <span class="text-danger">*</span></label>
-                                            <InputText @bind-Value="contratoSeleccionado.TitularIbanNombre" class="form-control" placeholder="Nombre completo" />
+                                            <TextoValidado @bind-Value="contratoSeleccionado.TitularIbanNombre" class="form-control" placeholder="Nombre completo" />
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Número IBAN <span class="text-danger">*</span></label>
-                                            <InputText @bind-Value="contratoSeleccionado.TitularIbanNumero" class="form-control" placeholder="ES00 0000 0000 0000 0000 0000" />
+                                            <TextoValidado @bind-Value="contratoSeleccionado.TitularIbanNumero" class="form-control" placeholder="ES00 0000 0000 0000 0000 0000" />
                                         </div>
                                     </div>
                                 }
@@ -847,48 +851,48 @@ else
                                 <div class="row mb-3">
                                     <div class="col-md-6">
                                         <label class="form-label fw-bold">Empresa de Alarma <span class="text-danger">*</span></label>
-                                        <InputSelect class="form-select" @bind-Value="contratoSeleccionado.EmpresaAlarma" @bind-Value:after="OnEmpresaProveedorChanged">
+                                        <SelectorValidado class="form-select" @bind-Value="contratoSeleccionado.EmpresaAlarma" @bind-Value:after="OnEmpresaProveedorChanged">
                                             <option value="">-- Seleccionar empresa --</option>
                                             @foreach (var empresa in empresasAlarmas)
                                             {
                                                 <option value="@empresa.Nombre">@empresa.Nombre</option>
                                             }
-                                        </InputSelect>
+                                        </SelectorValidado>
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label fw-bold">Usuario proveedor</label>
-                                        <InputSelect class="form-select" @bind-Value="contratoSeleccionado.UsuarioComercializadoraId" disabled="@(!PuedeEditar() || string.IsNullOrWhiteSpace(contratoSeleccionado.EmpresaAlarma))">
+                                        <SelectorValidado class="form-select" @bind-Value="contratoSeleccionado.UsuarioComercializadoraId" disabled="@(!PuedeEditar() || string.IsNullOrWhiteSpace(contratoSeleccionado.EmpresaAlarma))">
                                             <option value="">Sin asignar</option>
                                             @foreach (var usuario in usuariosProveedorAlarmas)
                                             {
                                                 <option value="@usuario.Id">@usuario.NombreUsuario</option>
                                             }
-                                        </InputSelect>
+                                        </SelectorValidado>
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label fw-bold">Tipo de Inmueble</label>
-                                        <InputSelect class="form-select" @bind-Value="contratoSeleccionado.TipoAlarma">
+                                        <SelectorValidado class="form-select" @bind-Value="contratoSeleccionado.TipoAlarma">
                                             <option value="">-- Seleccionar --</option>
                                             <option value="Hogar">Hogar</option>
                                             <option value="Negocio">Negocio</option>
-                                        </InputSelect>
+                                        </SelectorValidado>
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label fw-bold">Subtipo</label>
                                         @if (contratoSeleccionado.TipoAlarma == "Hogar")
                                         {
-                                            <InputSelect class="form-select" @bind-Value="contratoSeleccionado.SubtipoInmueble">
+                                            <SelectorValidado class="form-select" @bind-Value="contratoSeleccionado.SubtipoInmueble">
                                                 <option value="">-- Seleccionar --</option>
                                                 <option value="Piso">Piso</option>
                                                 <option value="Bajo">Bajo</option>
                                                 <option value="Atico">Ático</option>
                                                 <option value="Adosado">Adosado</option>
                                                 <option value="Chalet">Chalet</option>
-                                            </InputSelect>
+                                            </SelectorValidado>
                                         }
                                         else if (contratoSeleccionado.TipoAlarma == "Negocio")
                                         {
-                                            <InputSelect class="form-select" @bind-Value="contratoSeleccionado.SubtipoInmueble">
+                                            <SelectorValidado class="form-select" @bind-Value="contratoSeleccionado.SubtipoInmueble">
                                                 <option value="">-- Seleccionar --</option>
                                                 <option value="Comercio">Comercio</option>
                                                 <option value="Bar">Bar</option>
@@ -910,11 +914,11 @@ else
                                                 <option value="Armero">Armero</option>
                                                 <option value="Centro Universitario">Centro Universitario</option>
                                                 <option value="Interiorismo y Decoracion">Interiorismo y Decoración</option>
-                                            </InputSelect>
+                                            </SelectorValidado>
                                         }
                                         else
                                         {
-                                            <InputText class="form-control" @bind-Value="contratoSeleccionado.SubtipoInmueble" placeholder="Seleccione primero el tipo" disabled />
+                                            <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.SubtipoInmueble" placeholder="Seleccione primero el tipo" disabled />
                                         }
                                     </div>
                                 </div>
@@ -936,15 +940,15 @@ else
                                     {
                                         <div class="col-md-3">
                                             <label class="form-label fw-bold">Compañía Anterior</label>
-                                            <InputText class="form-control" @bind-Value="contratoSeleccionado.CompaniaAnterior" placeholder="Nombre de la compañía" />
+                                            <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.CompaniaAnterior" placeholder="Nombre de la compañía" />
                                         </div>
                                         <div class="col-md-3">
                                             <label class="form-label fw-bold">Nº Contrato Anterior</label>
-                                            <InputText class="form-control" @bind-Value="contratoSeleccionado.NumeroContratoAnterior" placeholder="Número de contrato" />
+                                            <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.NumeroContratoAnterior" placeholder="Número de contrato" />
                                         </div>
                                         <div class="col-md-2">
                                             <label class="form-label fw-bold">Fecha Permanencia</label>
-                                            <InputDate Type="InputDateType.Date" class="form-control" @bind-Value="contratoSeleccionado.FechaPermanenciaAnterior" />
+                                            <FechaValidada Type="InputDateType.Date" class="form-control" @bind-Value="contratoSeleccionado.FechaPermanenciaAnterior" />
                                         </div>
                                     }
                                 </div>
@@ -954,27 +958,27 @@ else
                                 <div class="row mb-3">
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Kit</label>
-                                        <InputSelect class="form-select" @bind-Value="contratoSeleccionado.KitAlarma" @bind-Value:after="OnKitAlarmaChanged">
+                                        <SelectorValidado class="form-select" @bind-Value="contratoSeleccionado.KitAlarma" @bind-Value:after="OnKitAlarmaChanged">
                                             <option value="">-- Seleccionar Kit --</option>
                                             @foreach (var tarifa in tarifasKit)
                                             {
                                                 <option value="@tarifa.NombreTarifa">@tarifa.NombreTarifa - @tarifa.CuotaMensual.ToString("N2")€</option>
                                             }
-                                        </InputSelect>
+                                        </SelectorValidado>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Opcionales</label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.OpcionalesAlarma" placeholder="Ej: Cámara adicional, Detector de humo" />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.OpcionalesAlarma" placeholder="Ej: Cámara adicional, Detector de humo" />
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Campaña</label>
-                                        <InputSelect class="form-select" @bind-Value="contratoSeleccionado.CampanaAlarma">
+                                        <SelectorValidado class="form-select" @bind-Value="contratoSeleccionado.CampanaAlarma">
                                             <option value="">-- Sin Campaña --</option>
                                             @foreach (var tarifa in tarifasCampana)
                                             {
                                                 <option value="@tarifa.NombreTarifa">@tarifa.NombreTarifa - @tarifa.CuotaMensual.ToString("N2")€</option>
                                             }
-                                        </InputSelect>
+                                        </SelectorValidado>
                                     </div>
                                 </div>
 
@@ -983,7 +987,7 @@ else
                                 <div class="row mb-3">
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Tipo de Vía</label>
-                                        <select class="form-select" @bind="contratoSeleccionado.TipoViaInstalacion" disabled="@(!PuedeEditar())">
+                                        <select class="form-select" @bind="contratoSeleccionado.TipoViaInstalacion" disabled="@(!PuedeEditar())" data-validation-native="true" data-validation-field="TipoViaInstalacion">
                                             <option value="">Seleccionar...</option>
                                             <option value="CALLE">CALLE</option>
                                             <option value="AVENIDA">AVENIDA</option>
@@ -995,28 +999,29 @@ else
                                             <option value="RONDA">RONDA</option>
                                             <option value="GLORIETA">GLORIETA</option>
                                         </select>
+                                        <MensajeCampo Nombre="TipoViaInstalacion" />
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Dirección</label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.DireccionInstalacionAlarma" placeholder="Nombre de la calle" disabled="@(!PuedeEditar())" />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.DireccionInstalacionAlarma" placeholder="Nombre de la calle" disabled="@(!PuedeEditar())" />
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Número</label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.NumeroInstalacion" placeholder="Nº" disabled="@(!PuedeEditar())" />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.NumeroInstalacion" placeholder="Nº" disabled="@(!PuedeEditar())" />
                                     </div>
                                 </div>
                                 <div class="row mb-3">
                                     <div class="col-md-3">
                                         <label class="form-label fw-bold">Escalera <small class="text-muted">(opcional)</small></label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.EscaleraInstalacion" placeholder="Esc." />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.EscaleraInstalacion" placeholder="Esc." />
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label fw-bold">Piso <small class="text-muted">(opcional)</small></label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.PisoInstalacion" placeholder="Piso" />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.PisoInstalacion" placeholder="Piso" />
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label fw-bold">Puerta <small class="text-muted">(opcional)</small></label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.PuertaInstalacion" placeholder="Puerta" />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.PuertaInstalacion" placeholder="Puerta" />
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label fw-bold">Código Postal</label>
@@ -1035,21 +1040,21 @@ else
                                 <div class="row mb-3">
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Aclarador <small class="text-muted">(opcional)</small></label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.AclaradorInstalacion" placeholder="Información adicional de la dirección" />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.AclaradorInstalacion" placeholder="Información adicional de la dirección" />
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Localidad</label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.LocalidadInstalacion" placeholder="Localidad" />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.LocalidadInstalacion" placeholder="Localidad" />
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label fw-bold">Provincia</label>
-                                        <InputText class="form-control" @bind-Value="contratoSeleccionado.ProvinciaInstalacion" placeholder="Provincia" />
+                                        <TextoValidado class="form-control" @bind-Value="contratoSeleccionado.ProvinciaInstalacion" placeholder="Provincia" />
                                     </div>
                                 </div>
                                 <div class="row mb-3">
                                     <div class="col-md-12">
                                         <label class="form-label fw-bold">Observaciones</label>
-                                        <InputTextArea class="form-control" @bind-Value="contratoSeleccionado.ObservacionesAlarma" rows="3" />
+                                        <AreaTextoValidada class="form-control" @bind-Value="contratoSeleccionado.ObservacionesAlarma" rows="3" />
                                     </div>
                                 </div>
 
@@ -1147,7 +1152,8 @@ else
                                 <div class="row mb-3">
                                     <div class="col-12">
                                         <label class="form-label fw-bold">Adjuntar Factura</label>
-                                        <InputFile OnChange="CargarFactura" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" />
+                                        <InputFile OnChange="CargarFactura" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"  data-validation-field="Facturas" />
+                                        <MensajeCampo Nombre="Facturas" />
                                         <small class="text-muted">Formatos permitidos: PDF, JPG, PNG, DOC, DOCX (máx. 10MB)</small>
                                     </div>
                                 </div>
@@ -1512,6 +1518,7 @@ else
 }
 
 @code {
+    private ValidacionFormulario? validacionContrato;
     [SupplyParameterFromQuery(Name = "crear")]
     public bool AbrirCrearContrato { get; set; }
     
@@ -1570,7 +1577,6 @@ else
     
     // Variables para fecha de activación
     private DateTime? fechaActivacion;
-    private bool mostrarErrorFechaActivo = false;
     private string estadoAnterior = string.Empty;
     
     // Baja de contratos
@@ -2306,8 +2312,6 @@ else
         estadoAnterior = contrato.Estado;
         
         fechaActivacion = contrato.FechaActivo;
-        mostrarErrorFechaActivo = false;
-
         Console.WriteLine($"=== CARGAR CONTRATO PARA EDICIÓN ===");
         Console.WriteLine($"Contrato ID: {contrato.Id}");
         Console.WriteLine($"TitularIbanDiferente: {contrato.TitularIbanDiferente}");
@@ -2403,7 +2407,6 @@ else
         if (contratoSeleccionado.Estado == "Baja")
             contratoSeleccionado.FechaBaja ??= DateTime.Today;
 
-        mostrarErrorFechaActivo = false;
     }
 
     private void CerrarModal()
@@ -2449,12 +2452,16 @@ else
     private async Task EjecutarGuardadoContrato()
     {
         if (contratoSeleccionado == null) return;
+        mensajeError = string.Empty;
+        validacionContrato?.Limpiar();
+        if (validacionContrato != null && !validacionContrato.ValidarCampos()) return;
         if (contratoSeleccionado.Id > 0 && !AplicarRestriccionesEdicion()) return;
 
         // Validar campos obligatorios para contratos de alarmas
         if (string.IsNullOrWhiteSpace(contratoSeleccionado.DireccionInstalacionAlarma))
         {
             mensajeError = "La dirección de instalación es obligatoria";
+            validacionContrato?.MostrarError(nameof(Contrato.DireccionInstalacionAlarma), mensajeError);
             guardando = false;
             return;
         }
@@ -2464,8 +2471,8 @@ else
         {
             if (!fechaActivacion.HasValue)
             {
-                mostrarErrorFechaActivo = true;
                 mensajeError = "La fecha de activación es obligatoria cuando el estado es Activo";
+                validacionContrato?.MostrarError("fechaActivacion", mensajeError);
                 guardando = false;
                 return;
             }
@@ -2474,6 +2481,7 @@ else
         if (contratoSeleccionado.Estado == "Baja" && !contratoSeleccionado.FechaBaja.HasValue)
         {
             mensajeError = "La fecha de baja es obligatoria cuando el estado es Baja";
+            validacionContrato?.MostrarError(nameof(Contrato.FechaBaja), mensajeError);
             return;
         }
 
@@ -2483,18 +2491,21 @@ else
             if (string.IsNullOrWhiteSpace(contratoSeleccionado.TitularIbanDni))
             {
                 mensajeError = "El DNI del titular IBAN es obligatorio";
+                validacionContrato?.MostrarError(nameof(Contrato.TitularIbanDni), mensajeError);
                 guardando = false;
                 return;
             }
             if (string.IsNullOrWhiteSpace(contratoSeleccionado.TitularIbanNombre))
             {
                 mensajeError = "El nombre del titular IBAN es obligatorio";
+                validacionContrato?.MostrarError(nameof(Contrato.TitularIbanNombre), mensajeError);
                 guardando = false;
                 return;
             }
             if (string.IsNullOrWhiteSpace(contratoSeleccionado.TitularIbanNumero))
             {
                 mensajeError = "El número IBAN es obligatorio";
+                validacionContrato?.MostrarError(nameof(Contrato.TitularIbanNumero), mensajeError);
                 guardando = false;
                 return;
             }
@@ -2702,6 +2713,7 @@ else
 
     private async Task CargarFactura(InputFileChangeEventArgs e)
     {
+        validacionContrato?.LimpiarCampo("Facturas");
         if (contratoSeleccionado == null) return;
 
         try
@@ -2710,6 +2722,7 @@ else
             if (archivo.Size > 10 * 1024 * 1024)
             {
                 mensajeError = "El archivo no debe superar los 10MB";
+                validacionContrato?.MostrarError("Facturas", mensajeError);
                 return;
             }
 
@@ -2731,11 +2744,13 @@ else
             else
             {
                 mensajeError = resultado.mensaje;
+                validacionContrato?.MostrarError("Facturas", mensajeError);
             }
         }
         catch (Exception ex)
         {
             mensajeError = $"Error al cargar el archivo: {ex.Message}";
+            validacionContrato?.MostrarError("Facturas", mensajeError);
         }
     }
 

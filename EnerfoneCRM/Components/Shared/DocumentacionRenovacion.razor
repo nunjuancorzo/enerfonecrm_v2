@@ -1,0 +1,117 @@
+@using EnerfoneCRM.Models
+@using EnerfoneCRM.Services
+@inject RenovacionesService RenovacionesService
+@inject FicheroClienteService FicheroClienteService
+@inject IJSRuntime JS
+@inject ILogger<DocumentacionRenovacion> Logger
+
+<div class="card mb-3">
+    <div class="card-header">Documentación de la renovación</div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <div class="alert alert-danger" role="alert">@error</div>
+        }
+        @if (estado != null)
+        {
+            @if (estado.DniVigente is { } dni)
+            {
+                <p>DNI reutilizado: @dni.NombreArchivo · @(dni.ValidezPermanente ? "Permanente" : dni.FechaValidez?.ToString("dd/MM/yyyy"))
+                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => DescargarDniAsync(dni.Id)">Descargar</button>
+                </p>
+            }
+            <p>La factura reciente y el resto de documentos no se copian del contrato anterior. Guarda primero los cambios de titular.</p>
+            @if (estado.Pendientes.Count == 0)
+            {
+                <p class="text-success">Documentación completa.</p>
+            }
+            else
+            {
+                <strong>Pendiente:</strong>
+                <ul>@foreach (var documento in estado.Pendientes) { <li>@documento</li> }</ul>
+            }
+        }
+        <label for="@tipoId" class="form-label">Documento a aportar</label>
+        <select id="@tipoId" class="form-select mb-2" @bind="tipo">
+            <option value="DNI">DNI del titular o representante</option>
+            <option value="Contrato firmado">Contrato firmado</option>
+            <option value="Consentimiento de venta presencial">Consentimiento de venta presencial</option>
+        </select>
+        @if (tipo == "DNI")
+        {
+            <ValidezDni @bind-FechaValidez="fechaValidez" @bind-ValidezPermanente="permanente" />
+        }
+        <label for="@archivoId" class="form-label mt-2">Subir documento (PDF, JPG o PNG, máx. 10 MB)</label>
+        <InputFile id="@archivoId" OnChange="SubirAsync" accept=".pdf,.jpg,.jpeg,.png" disabled="@ocupado"
+                   data-validation-field="Documentacion" data-validation-native="true" />
+        <MensajeCampo Nombre="Documentacion" />
+        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" disabled="@ocupado" @onclick="CargarAsync">Actualizar documentación</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Contrato Contrato { get; set; } = default!;
+    [Parameter] public ValidacionFormulario? Validacion { get; set; }
+    private DocumentacionRenovacionEstado? estado;
+    private string? error;
+    private string tipo = "DNI";
+    private DateTime? fechaValidez;
+    private bool permanente, ocupado;
+    private int contratoCargado;
+    private readonly string tipoId = $"tipo-doc-{Guid.NewGuid():N}";
+    private readonly string archivoId = $"archivo-doc-{Guid.NewGuid():N}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Contrato.Id == contratoCargado) return;
+        contratoCargado = Contrato.Id;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        try { estado = await RenovacionesService.ObtenerDocumentacionAsync(Contrato.Id); error = null; }
+        catch (Exception ex) { Logger.LogError(ex, "Error al consultar documentación de la renovación"); error = ex.Message; }
+    }
+
+    private async Task SubirAsync(InputFileChangeEventArgs args)
+    {
+        if (estado?.ClienteId != Contrato.IdCliente || estado?.NifContrato != Contrato.Dni)
+        {
+            error = "Guarda el cambio de titular antes de subir su documentación.";
+            return;
+        }
+        if (tipo == "DNI" && fechaValidez == null && !permanente)
+        {
+            error = "Indica la fecha de validez del DNI o selecciona Permanente.";
+            Validacion?.MostrarError("ValidezDni", error);
+            return;
+        }
+        ocupado = true;
+        try
+        {
+            var archivo = args.File;
+            using var flujo = new MemoryStream();
+            await archivo.OpenReadStream(10 * 1024 * 1024).CopyToAsync(flujo);
+            if (tipo == "DNI")
+                await RenovacionesService.GuardarDniAsync(Contrato.Id, archivo.Name, flujo.ToArray(), fechaValidez, permanente);
+            else
+                await RenovacionesService.GuardarDocumentoAsync(Contrato.Id, tipo, archivo.Name, flujo.ToArray());
+            await CargarAsync();
+        }
+        catch (Exception ex) { Logger.LogError(ex, "Error al aportar documentación de la renovación"); error = ex.Message; }
+        finally { ocupado = false; }
+    }
+
+    private async Task DescargarDniAsync(int id)
+    {
+        try
+        {
+            var resultado = await FicheroClienteService.DescargarArchivoAsync(id);
+            if (!resultado.exito || resultado.contenido == null) throw new InvalidOperationException(resultado.mensaje);
+            await JS.InvokeVoidAsync("downloadFile", resultado.nombreArchivo,
+                "data:application/octet-stream;base64," + Convert.ToBase64String(resultado.contenido));
+        }
+        catch (Exception ex) { Logger.LogError(ex, "Error al descargar DNI reutilizado"); error = ex.Message; }
+    }
+}

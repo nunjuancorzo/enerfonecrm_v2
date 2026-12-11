@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using EnerfoneCRM.Models;
 
 namespace EnerfoneCRM.Services;
 
@@ -8,7 +9,6 @@ public sealed class ImportacionDniService
 {
     private const int MaximoBytes = 50 * 1024 * 1024;
     private const int MaximoCaracteresOcr = 100_000;
-    private const string LetrasDni = "TRWAGMYFPDXBNJZSQVHLCKE";
     private readonly OcrService ocrService;
 
     public ImportacionDniService(OcrService ocrService) => this.ocrService = ocrService;
@@ -132,24 +132,7 @@ public sealed class ImportacionDniService
         return new string(caracteres);
     }
 
-    internal static bool EsDocumentoValido(string documento)
-    {
-        if (documento.Length != 9)
-            return false;
-
-        var posicion = documento[0] switch
-        {
-            'X' => 0,
-            'Y' => 1,
-            'Z' => 2,
-            _ => -1
-        };
-        var digitos = posicion >= 0 ? posicion.ToString(CultureInfo.InvariantCulture) + documento[1..^1] : documento[..^1];
-        if (!int.TryParse(digitos, NumberStyles.None, CultureInfo.InvariantCulture, out var numero))
-            return false;
-
-        return documento[^1] == LetrasDni[numero % LetrasDni.Length];
-    }
+    internal static bool EsDocumentoValido(string documento) => DocumentoIdentidad.EsDniNieValido(documento);
 
     private static string? ExtraerCampoEtiquetado(string texto, TipoEtiqueta tipo)
     {

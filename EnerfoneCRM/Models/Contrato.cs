@@ -11,6 +11,36 @@ namespace EnerfoneCRM.Models
         [Column("id")]
         public int Id { get; set; }
 
+        [Column("es_renovacion")]
+        public bool EsRenovacion { get; set; }
+
+        [Column("contrato_origen_id")]
+        public int? ContratoOrigenId { get; set; }
+
+        [Column("numero_renovacion")]
+        public int NumeroRenovacion { get; set; }
+
+        [Column("renovado_por_id")]
+        public int? RenovadoPorId { get; set; }
+
+        [Column("renovacion_comisionable")]
+        public bool? RenovacionComisionable { get; set; }
+
+        [Column("renovacion_descartada")]
+        public bool RenovacionDescartada { get; set; }
+
+        [Column("renovacion_descartada_motivo"), MaxLength(255)]
+        public string? RenovacionDescartadaMotivo { get; set; }
+
+        [Column("renovacion_descartada_por")]
+        public int? RenovacionDescartadaPor { get; set; }
+
+        [Column("renovacion_descartada_fecha")]
+        public DateTime? RenovacionDescartadaFecha { get; set; }
+
+        [NotMapped]
+        public string CodigoContrato => $"{(EsRenovacion ? "R" : "")}{Id}";
+
         [Column("id_contrato_externo")]
         [MaxLength(100)]
         public string? IdContratoExterno { get; set; }

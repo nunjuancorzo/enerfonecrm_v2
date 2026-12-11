@@ -9,6 +9,8 @@
 @inject ConfiguracionService ConfiguracionService
 @inject NavigationManager Navigation
 @inject ContratoService ContratoService
+@inject RenovacionesService RenovacionesService
+@inject ILogger<NavMenu> Logger
 @inject ISessionStorageService SessionStorage
 @inject ILocalStorageService LocalStorage
 @inject IJSRuntime JS
@@ -82,7 +84,10 @@
                                     <li><a class="nav-link @ClaseRuta("ofertas")" href="ofertas"><i class="bi bi-tag"></i>Ofertas</a></li>
                                 }
                                 <li><a class="nav-link @ClaseRuta("noticias")" href="noticias"><i class="bi bi-megaphone"></i>Noticias</a></li>
-                                <li><a class="nav-link @ClaseRuta("proximamente")" href="proximamente"><i class="bi bi-arrow-repeat"></i>Renovaciones</a></li>
+                                @if (PuedeVerRenovaciones)
+                                {
+                                    <li><a class="nav-link @ClaseRuta("renovaciones")" href="renovaciones"><i class="bi bi-arrow-repeat"></i>Renovaciones @if (notificacionRenovaciones?.Pendientes > 0) { <span class="badge bg-primary ms-auto">@notificacionRenovaciones.Pendientes</span> }</a></li>
+                                }
                                 <li><a class="nav-link @ClaseRuta("repositorio")" href="repositorio"><i class="bi bi-folder-fill"></i>Repositorio</a></li>
                                 @if (AuthService.PuedeVerSips)
                                 {
@@ -132,7 +137,7 @@
                     {
                         <button @onclick="MostrarAvisosModificaciones" class="btn-sidebar-tool" title="Notificaciones de modificaciones">
                             <i class="bi bi-bell-fill"></i><span>Notificaciones</span>
-                            @if (hayModificacionesNoVistas) { <span class="badge bg-danger ms-auto">!</span> }
+                            @if (hayModificacionesNoVistas || notificacionRenovaciones?.NoLeida == true) { <span class="badge bg-danger ms-auto">!</span> }
                         </button>
                     }
                     @if (AuthService.PuedeVerIncidencias)
@@ -251,7 +256,10 @@
                                 <li><a class="dropdown-item" href="ofertas"><i class="bi bi-tag me-2" style="color: #FF9800;"></i>Ofertas</a></li>
                             }
                             <li><a class="dropdown-item" href="noticias"><i class="bi bi-megaphone me-2" style="color: #03A9F4;"></i>Noticias</a></li>
-                            <li><a class="dropdown-item" href="proximamente"><i class="bi bi-arrow-repeat me-2" style="color: #2196F3;"></i>Renovaciones</a></li>
+                            @if (PuedeVerRenovaciones)
+                            {
+                                <li><a class="dropdown-item" href="renovaciones"><i class="bi bi-arrow-repeat me-2" style="color: #2196F3;"></i>Renovaciones @if (notificacionRenovaciones?.Pendientes > 0) { <span class="badge bg-primary">@notificacionRenovaciones.Pendientes</span> }</a></li>
+                            }
                             <li><a class="dropdown-item" href="repositorio"><i class="bi bi-folder-fill me-2" style="color: #EF5350;"></i>Repositorio</a></li>
                             @if (AuthService.PuedeVerSips)
                             {
@@ -322,7 +330,7 @@
                         <button @onclick="MostrarAvisosModificaciones" class="me-3 btn-avisos-contratos" style="display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 150px; height: 50px; border: 2px solid #9E9E9E; border-radius: 8px; background: transparent; color: white; text-decoration: none; transition: all 0.3s ease; position: relative; cursor: pointer; padding: 0 12px;" title="Notificaciones de modificaciones">
                             <i class="bi bi-bell-fill" style="font-size: 1rem; color: #FFD54F;"></i>
                             <span>Notificaciones</span>
-                            @if (hayModificacionesNoVistas)
+                            @if (hayModificacionesNoVistas || notificacionRenovaciones?.NoLeida == true)
                             {
                                 <span class="badge bg-danger" style="position: absolute; top: -5px; right: -5px; font-size: 0.6rem; padding: 3px 5px;">!</span>
                             }
@@ -391,6 +399,18 @@
                     <button type="button" class="btn-close btn-close-white" @onclick="CerrarModalAvisos"></button>
                 </div>
                 <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(errorRenovaciones))
+                    {
+                        <div class="alert alert-danger" role="alert">@errorRenovaciones</div>
+                    }
+                    @if (PuedeVerRenovaciones && notificacionRenovaciones is { Pendientes: > 0 } avisoRenovaciones)
+                    {
+                        <button type="button" class="list-group-item list-group-item-action mb-3 border rounded p-3 w-100 text-start" @onclick="AbrirRenovacionesAsync">
+                            <strong>Renovaciones @(avisoRenovaciones.NoLeida ? "· Nueva" : "")</strong><br />
+                            @(AuthService.EsUsuario ? "Tienes" : "Hay") @avisoRenovaciones.Pendientes contratos pendientes de renovar (@avisoRenovaciones.Vencidos vencidos)
+                            @if (avisoRenovaciones.Nuevos > 0) { <span> · +@avisoRenovaciones.Nuevos nuevos desde ayer</span> }
+                        </button>
+                    }
                     @if (!string.IsNullOrWhiteSpace(errorAvisos))
                     {
                         <div class="alert alert-danger" role="alert">@errorAvisos</div>
@@ -644,10 +664,67 @@
     };
 
     private System.Timers.Timer? verificacionTimer;
+    private NotificacionRenovaciones? notificacionRenovaciones;
+    private string? errorRenovaciones;
+    private bool cargandoRenovaciones;
+    private int empresaAviso, usuarioAviso;
+    private bool PuedeVerRenovaciones => AuthService.EstaAutenticado && AuthService.EmpresaId > 0 && AuthService.PuedeVerContratos && (AuthService.EsAdminOBackoffice || AuthService.EsUsuario);
+
+    private async Task CargarAvisoRenovacionesAsync()
+    {
+        if (!PuedeVerRenovaciones) { notificacionRenovaciones = null; errorRenovaciones = null; return; }
+        if (cargandoRenovaciones) return;
+        cargandoRenovaciones = true;
+        var empresa = AuthService.EmpresaId;
+        var usuario = AuthService.UsuarioActual!.Id;
+        try
+        {
+            var aviso = await RenovacionesService.ObtenerNotificacionAsync();
+            if (PuedeVerRenovaciones && AuthService.EmpresaId == empresa && AuthService.UsuarioActual?.Id == usuario)
+            {
+                notificacionRenovaciones = aviso;
+                empresaAviso = empresa;
+                usuarioAviso = usuario;
+                errorRenovaciones = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error al cargar aviso de renovaciones");
+            if (AuthService.EmpresaId == empresa && AuthService.UsuarioActual?.Id == usuario)
+                errorRenovaciones = "No se pudo cargar el aviso de renovaciones: " + ex.Message;
+        }
+        finally { cargandoRenovaciones = false; }
+        if (PuedeVerRenovaciones && (empresa != AuthService.EmpresaId || usuario != AuthService.UsuarioActual?.Id))
+            await CargarAvisoRenovacionesAsync();
+    }
+
+    private void AlCambiarSesion()
+    {
+        if (!PuedeVerRenovaciones || empresaAviso != AuthService.EmpresaId || usuarioAviso != AuthService.UsuarioActual?.Id)
+        {
+            notificacionRenovaciones = null;
+            errorRenovaciones = null;
+        }
+        _ = InvokeAsync(async () => { await CargarAvisoRenovacionesAsync(); StateHasChanged(); });
+    }
+
+    private async Task AbrirRenovacionesAsync()
+    {
+        if (!PuedeVerRenovaciones) return;
+        try
+        {
+            await RenovacionesService.MarcarNotificacionLeidaAsync();
+            await CargarAvisoRenovacionesAsync();
+            mostrarModalAvisos = false;
+            Navigation.NavigateTo("/renovaciones");
+        }
+        catch (Exception ex) { Logger.LogError(ex, "Error al marcar aviso de renovaciones"); errorRenovaciones = "No se pudo marcar el aviso como leído: " + ex.Message; }
+    }
 
     protected override void OnInitialized()
     {
-        AuthService.OnAuthStateChanged += StateHasChanged;
+        AuthService.OnAuthStateChanged += AlCambiarSesion;
         ContratoService.ContratosActualizados += AlActualizarContratos;
         Navigation.LocationChanged += AlCambiarUbicacion;
     }
@@ -655,6 +732,7 @@
     private void AlActualizarContratos() => _ = InvokeAsync(async () =>
     {
         await VerificarModificacionesNoVistas();
+        await CargarAvisoRenovacionesAsync();
         if (mostrarModalAvisos)
             await MostrarAvisosModificaciones();
         StateHasChanged();
@@ -704,6 +782,7 @@
             await CargarConfiguracionOptimeAsync();
             await MigrarEstadoContratosVistosAsync();
             await VerificarModificacionesNoVistas();
+            await CargarAvisoRenovacionesAsync();
             
             // Iniciar timer para verificar cada 30 segundos
             if (AuthService.PuedeVerContratos)
@@ -735,6 +814,7 @@
         await InvokeAsync(async () =>
         {
             await VerificarModificacionesNoVistas();
+            await CargarAvisoRenovacionesAsync();
             StateHasChanged();
         });
     }
@@ -1010,7 +1090,7 @@
 
     public void Dispose()
     {
-        AuthService.OnAuthStateChanged -= StateHasChanged;
+        AuthService.OnAuthStateChanged -= AlCambiarSesion;
         ContratoService.ContratosActualizados -= AlActualizarContratos;
         Navigation.LocationChanged -= AlCambiarUbicacion;
         

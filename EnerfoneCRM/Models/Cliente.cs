@@ -148,6 +148,8 @@ namespace EnerfoneCRM.Models
         {
             if (string.IsNullOrWhiteSpace(DniCif))
                 yield return new ValidationResult("El DNI, NIE o CIF es obligatorio.", new[] { nameof(DniCif) });
+            else if (!DocumentoIdentidad.EsValido(DniCif, TipoCliente == "Pyme" ? "CIF" : TipoDocumentoIdentidad))
+                yield return new ValidationResult("El DNI, NIE o CIF del cliente no es válido. Comprueba el formato, el tipo de documento y su carácter de control.", new[] { nameof(DniCif) });
             if (string.IsNullOrWhiteSpace(Email))
                 yield return new ValidationResult("El email es obligatorio.", new[] { nameof(Email) });
             if (string.IsNullOrWhiteSpace(Telefono))

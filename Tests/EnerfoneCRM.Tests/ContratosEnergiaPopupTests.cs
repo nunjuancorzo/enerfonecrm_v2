@@ -13,6 +13,12 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
+using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace EnerfoneCRM.Tests;
@@ -250,7 +256,7 @@ public class ContratosEnergiaPopupTests
         Assert.Contains("contract-loaded-header", contenido);
         Assert.True(contenido.IndexOf("contract-signed-header", StringComparison.Ordinal) < contenido.IndexOf("contract-loaded-header", StringComparison.Ordinal));
         SetField(pagina, "contratosFiltrados", new List<Contrato>());
-        Assert.Contains("colspan=\"11\"", Renderizar(pagina));
+        Assert.Contains("colspan=\"12\"", Renderizar(pagina));
     }
 #pragma warning restore BL0005, BL0006
 
@@ -286,6 +292,140 @@ public class ContratosEnergiaPopupTests
         Assert.Contains("DNI Representante", pyme);
     }
 
+    [Theory]
+    [InlineData(typeof(WizardCrearContratoEnergia))]
+    [InlineData(typeof(WizardCrearContratoTelefonia))]
+    [InlineData(typeof(WizardCrearContratoAlarmas))]
+    public void FormularioDeClienteEnContratosValidaElDocumento(Type tipo)
+    {
+        var asistente = (ComponentBase)Activator.CreateInstance(tipo)!;
+        var cliente = new Cliente
+        {
+            TipoCliente = "Particular",
+            Nombre = "Cliente de prueba",
+            DniCif = "NOMBRE APELLIDOS",
+            Email = "cliente@example.com",
+            Telefono = "600000000",
+            TipoVia = "CALLE",
+            Direccion = "Prueba",
+            Numero = "1",
+            CodigoPostal = "28001",
+            Poblacion = "Madrid",
+            Provincia = "Madrid",
+            Iban = "ES0000000000000000000000"
+        };
+        SetField(asistente, "mostrarWizard", true);
+        SetField(asistente, "modoCrearCliente", true);
+        SetField(asistente, "nuevoCliente", cliente);
+
+        var context = ObtenerContextoFormulario(asistente);
+        using var servicios = new ServiceCollection().BuildServiceProvider();
+        using var validacion = context.EnableDataAnnotationsValidation(servicios);
+        var campoDocumento = context.Field(nameof(Cliente.DniCif));
+
+        Assert.False(context.Validate());
+        Assert.Contains(context.GetValidationMessages(campoDocumento), mensaje => mensaje.Contains("carácter de control"));
+
+        cliente.DniCif = "12345678A";
+        Assert.False(context.Validate());
+        Assert.NotEmpty(context.GetValidationMessages(campoDocumento));
+
+        cliente.DniCif = "12345678Z";
+        Assert.True(context.Validate());
+        Assert.Empty(context.GetValidationMessages(campoDocumento));
+    }
+
+    [Fact]
+    public async Task ElErrorDelDocumentoSeRenderizaJuntoASuControl()
+    {
+        var cliente = new Cliente { TipoCliente = "Particular", Nombre = "Cliente", DniCif = "NOMBRE APELLIDOS" };
+        var context = new EditContext(cliente);
+        using var servicios = new ServiceCollection().AddLogging()
+            .AddSingleton<IJSRuntime, JsNoDisponible>().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(servicios, servicios.GetRequiredService<ILoggerFactory>());
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<FormularioErroresPrueba>(ParameterView.FromDictionary(
+                new Dictionary<string, object?> { [nameof(FormularioErroresPrueba.Contexto)] = context }));
+            Assert.False(context.Validate());
+
+            var html = System.Net.WebUtility.HtmlDecode(root.ToHtmlString());
+            Assert.Contains("data-validation-field=\"DniCif\"", html);
+            Assert.Contains("carácter de control", html);
+            Assert.Contains("form-control invalid", html);
+            Assert.True(html.IndexOf("data-validation-field=\"DniCif\"", StringComparison.Ordinal) <
+                html.IndexOf("carácter de control", StringComparison.Ordinal));
+        });
+    }
+
+    [Fact]
+    public async Task LosErroresManualesSonInlineYSeLimpianAlCorregirElCampo()
+    {
+        var cliente = new Cliente { DniCif = "12345678Z" };
+        var context = new EditContext(cliente);
+        ValidacionFormulario? validacion = null;
+        using var servicios = new ServiceCollection().AddLogging()
+            .AddSingleton<IJSRuntime, JsNoDisponible>().BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(servicios, servicios.GetRequiredService<ILoggerFactory>());
+
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<FormularioErroresPrueba>(ParameterView.FromDictionary(
+                new Dictionary<string, object?>
+                {
+                    [nameof(FormularioErroresPrueba.Contexto)] = context,
+                    [nameof(FormularioErroresPrueba.Capturar)] = (Action<ValidacionFormulario>)(componente => validacion = componente)
+                }));
+            validacion!.MostrarError(nameof(Cliente.DniCif), "Documento duplicado");
+            Assert.Contains("Documento duplicado", root.ToHtmlString());
+            Assert.Contains("form-control invalid", root.ToHtmlString());
+
+            context.NotifyFieldChanged(new FieldIdentifier(cliente, nameof(Cliente.Telefono)));
+            Assert.Contains("Documento duplicado", root.ToHtmlString());
+
+            cliente.DniCif = "00000000T";
+            context.NotifyFieldChanged(new FieldIdentifier(cliente, nameof(Cliente.DniCif)));
+            Assert.DoesNotContain("Documento duplicado", root.ToHtmlString());
+        });
+    }
+
+    public sealed class FormularioErroresPrueba : ComponentBase
+    {
+        [Parameter] public EditContext Contexto { get; set; } = default!;
+        [Parameter] public Action<ValidacionFormulario>? Capturar { get; set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            var cliente = (Cliente)Contexto.Model;
+            builder.OpenComponent<EditForm>(0);
+            builder.AddAttribute(1, nameof(EditForm.EditContext), Contexto);
+            builder.AddAttribute(2, nameof(EditForm.ChildContent), (RenderFragment<EditContext>)(_ => contenido =>
+            {
+                contenido.OpenComponent<DataAnnotationsValidator>(0);
+                contenido.CloseComponent();
+                contenido.OpenComponent<ValidacionFormulario>(1);
+                contenido.AddComponentReferenceCapture(2, componente => Capturar?.Invoke((ValidacionFormulario)componente));
+                contenido.CloseComponent();
+                contenido.OpenComponent<TextoValidado>(3);
+                contenido.AddAttribute(4, nameof(TextoValidado.Value), cliente.DniCif);
+                contenido.AddAttribute(5, nameof(TextoValidado.ValueExpression),
+                    (System.Linq.Expressions.Expression<Func<string?>>)(() => cliente.DniCif));
+                contenido.AddAttribute(6, "class", "form-control");
+                contenido.CloseComponent();
+            }));
+            builder.CloseComponent();
+        }
+    }
+
+    private sealed class JsNoDisponible : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) =>
+            throw new InvalidOperationException("Estas pruebas no ejecutan JavaScript.");
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+            throw new InvalidOperationException("Estas pruebas no ejecutan JavaScript.");
+    }
+
     [Fact]
     public void FichaDeClienteAdaptaCamposAlTipo()
     {
@@ -318,6 +458,28 @@ public class ContratosEnergiaPopupTests
 
     // Inspección del renderizado sin inicializar servicios ni acceder a la base de datos.
 #pragma warning disable BL0006
+    private static EditContext ObtenerContextoFormulario(ComponentBase componente)
+    {
+        using var builder = new RenderTreeBuilder();
+        componente.GetType().GetMethod("BuildRenderTree", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(componente, new object[] { builder });
+        var frames = builder.GetFrames();
+        for (var i = 0; i < frames.Count; i++)
+        {
+            var frame = frames.Array[i];
+            if (frame.FrameType != RenderTreeFrameType.Component || frame.ComponentType != typeof(EditForm))
+                continue;
+
+            for (var j = i + 1; j < i + frame.ComponentSubtreeLength; j++)
+            {
+                var atributo = frames.Array[j];
+                if (atributo.FrameType == RenderTreeFrameType.Attribute && atributo.AttributeName == nameof(EditForm.Model))
+                    return new EditContext(atributo.AttributeValue);
+            }
+        }
+        throw new InvalidOperationException("No se encontró el formulario de creación de cliente.");
+    }
+
     private static string RenderizarFormulario(ComponentBase componente, EditContext context)
     {
         using var builder = new RenderTreeBuilder();

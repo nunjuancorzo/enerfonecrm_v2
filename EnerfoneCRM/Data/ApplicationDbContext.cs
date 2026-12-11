@@ -56,6 +56,16 @@ public class ApplicationDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<Contrato>().Property(c => c.Estado).IsConcurrencyToken();
+        modelBuilder.Entity<Contrato>().Property(c => c.RenovadoPorId).IsConcurrencyToken();
+        modelBuilder.Entity<Contrato>().HasOne<Contrato>().WithMany()
+            .HasForeignKey(c => c.ContratoOrigenId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<Contrato>().HasOne<Contrato>().WithMany()
+            .HasForeignKey(c => c.RenovadoPorId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<FicheroContrato>().HasOne<FicheroCliente>().WithMany()
+            .HasForeignKey(f => f.FicheroClienteId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<RenovacionesConfiguracion>().Property(c => c.EmpresaId).ValueGeneratedNever();
+        modelBuilder.Entity<NotificacionRenovaciones>()
+            .HasIndex(n => new { n.EmpresaId, n.UsuarioId }).IsUnique();
         modelBuilder.Entity<HistoricoLiquidacion>().Property(l => l.Estado).IsConcurrencyToken();
         modelBuilder.Entity<HistoricoLiquidacion>().Property(l => l.TotalComisiones).IsConcurrencyToken();
         modelBuilder.Entity<Usuario>().HasIndex(usuario => usuario.NombreUsuario).IsUnique();
@@ -254,6 +264,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<Operadora> Operadoras { get; set; }
     public DbSet<EmpresaAlarma> EmpresasAlarmas { get; set; }
     public DbSet<Contrato> Contratos { get; set; }
+    public DbSet<RenovacionesConfiguracion> RenovacionesConfiguracion { get; set; }
+    public DbSet<DocumentoRenovacionPendiente> DocumentosRenovacionPendientes { get; set; }
+    public DbSet<NotificacionRenovaciones> NotificacionesRenovaciones { get; set; }
     public DbSet<EstadoServicioContrato> EstadosServicioContrato { get; set; }
     public DbSet<Cliente> Clientes { get; set; }
     public DbSet<TareaPendiente> TareasPendientes { get; set; }

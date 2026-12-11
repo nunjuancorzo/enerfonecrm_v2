@@ -147,6 +147,7 @@
                                         {
                                             <EditForm Model="nuevoCliente" OnValidSubmit="CrearNuevoCliente">
                                                 <DataAnnotationsValidator />
+                                                <ValidacionFormulario @ref="validacionCliente" />
                                                 <ValidationSummary class="alert alert-danger" />
                                                 <div class="row g-3">
                                                     <div class="col-12">
@@ -154,45 +155,41 @@
                                                     </div>
                                                     <div class="col-md-6">
                                                         <label class="form-label fw-bold">Tipo Cliente <span class="text-danger">*</span></label>
-                                                        <InputSelect @bind-Value="nuevoCliente.TipoCliente" @bind-Value:after="ActualizarTipoDocumentoCliente" class="form-select">
+                                                        <SelectorValidado @bind-Value="nuevoCliente.TipoCliente" @bind-Value:after="ActualizarTipoDocumentoCliente" class="form-select">
                                                             <option value="Particular">Particular</option>
                                                             <option value="Pyme">Pyme</option>
                                                             <option value="Autonomo">Autónomo</option>
-                                                        </InputSelect>
+                                                        </SelectorValidado>
                                                     </div>
                                                     <div class="col-md-6">
                                                         <label class="form-label fw-bold">Nombre/Razón Social <span class="text-danger">*</span></label>
-                                                        <InputText @bind-Value="nuevoCliente.Nombre" class="form-control" placeholder="Nombre del cliente" />
-                                                        <ValidationMessage For="@(() => nuevoCliente.Nombre)" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Nombre" class="form-control" placeholder="Nombre del cliente" />
                                                     </div>
                                                     @if (nuevoCliente.TipoCliente == "Pyme")
                                                     {
                                                         <div class="col-md-6">
                                                             <label class="form-label fw-bold">CIF Empresa <span class="text-danger">*</span></label>
-                                                            <InputText @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="CIF" />
-                                                            <ValidationMessage For="@(() => nuevoCliente.DniCif)" />
+                                                            <TextoValidado @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="CIF" />
                                                         </div>
                                                     }
                                                     else
                                                     {
                                                         <div class="col-md-6">
                                                             <label class="form-label fw-bold">Tipo de documento <span class="text-danger">*</span></label>
-                                                            <InputSelect @bind-Value="nuevoCliente.TipoDocumentoIdentidad" class="form-select">
+                                                            <SelectorValidado @bind-Value="nuevoCliente.TipoDocumentoIdentidad" class="form-select">
                                                                 <option value="DNI">DNI</option>
                                                                 <option value="NIE">NIE</option>
-                                                            </InputSelect>
+                                                            </SelectorValidado>
                                                         </div>
                                                         <div class="col-md-6">
                                                             <label class="form-label fw-bold">@nuevoCliente.TipoDocumentoIdentidad <span class="text-danger">*</span></label>
-                                                            <InputText @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="@(nuevoCliente.TipoDocumentoIdentidad == "NIE" ? "X1234567L" : "12345678Z")" />
-                                                            <ValidationMessage For="@(() => nuevoCliente.DniCif)" />
+                                                            <TextoValidado @bind-Value="nuevoCliente.DniCif" class="form-control" placeholder="@(nuevoCliente.TipoDocumentoIdentidad == "NIE" ? "X1234567L" : "12345678Z")" />
                                                         </div>
                                                         @if (nuevoCliente.TipoDocumentoIdentidad == "NIE")
                                                         {
                                                             <div class="col-md-6">
                                                                 <label class="form-label fw-bold">Nacionalidad <span class="text-danger">*</span></label>
-                                                                <InputText @bind-Value="nuevoCliente.Nacionalidad" class="form-control" maxlength="100" placeholder="Nacionalidad del cliente" />
-                                                                <ValidationMessage For="@(() => nuevoCliente.Nacionalidad)" />
+                                                                <TextoValidado @bind-Value="nuevoCliente.Nacionalidad" class="form-control" maxlength="100" placeholder="Nacionalidad del cliente" />
                                                             </div>
                                                         }
                                                     }
@@ -202,25 +199,25 @@
                                                     }
                                                     <div class="col-md-6">
                                                         <label class="form-label fw-bold">Email <span class="text-danger">*</span></label>
-                                                        <InputText @bind-Value="nuevoCliente.Email" class="form-control" type="email" placeholder="correo@ejemplo.com" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Email" class="form-control" type="email" placeholder="correo@ejemplo.com" />
                                                     </div>
                                                     <div class="col-md-6">
                                                         <label class="form-label fw-bold">Teléfono <span class="text-danger">*</span></label>
-                                                        <InputText @bind-Value="nuevoCliente.Telefono" @bind-Value:after="nuevoCliente.NormalizarTelefono" class="form-control" placeholder="Teléfono principal" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Telefono" @bind-Value:after="nuevoCliente.NormalizarTelefono" class="form-control" placeholder="Teléfono principal" />
                                                     </div>
                                                     @if (nuevoCliente.TipoCliente == "Pyme" || nuevoCliente.TipoCliente == "Autonomo")
                                                     {
                                                         <div class="col-md-6">
                                                             <label class="form-label fw-bold">Representante <span class="text-danger">*</span></label>
-                                                            <InputText @bind-Value="nuevoCliente.Representante" class="form-control" placeholder="Nombre del representante" />
+                                                            <TextoValidado @bind-Value="nuevoCliente.Representante" class="form-control" placeholder="Nombre del representante" />
                                                         </div>
                                                         <div class="col-md-6">
                                                             <label class="form-label fw-bold">DNI Representante <span class="text-danger">*</span></label>
-                                                            <InputText @bind-Value="nuevoCliente.Dni" class="form-control" placeholder="DNI" />
+                                                            <TextoValidado @bind-Value="nuevoCliente.Dni" class="form-control" placeholder="DNI" />
                                                         </div>
                                                         <div class="col-md-6">
                                                             <label class="form-label fw-bold">CNAE <span class="text-danger">*</span> <small class="text-muted">(Código de Actividad Económica)</small></label>
-                                                            <InputText @bind-Value="nuevoCliente.Cnae" class="form-control" placeholder="Ej: 4321" />
+                                                            <TextoValidado @bind-Value="nuevoCliente.Cnae" class="form-control" placeholder="Ej: 4321" />
                                                         </div>
                                                     }
                                                     <div class="col-12 mt-3">
@@ -228,7 +225,7 @@
                                                     </div>
                                                     <div class="col-md-4">
                                                         <label class="form-label fw-bold">Tipo de Vía <span class="text-danger">*</span></label>
-                                                        <InputSelect @bind-Value="nuevoCliente.TipoVia" class="form-select">
+                                                        <SelectorValidado @bind-Value="nuevoCliente.TipoVia" class="form-select">
                                                             <option value="">-- Seleccionar --</option>
                                                             <option value="CALLE">CALLE</option>
                                                             <option value="AVENIDA">AVENIDA</option>
@@ -275,27 +272,27 @@
                                                             <option value="MUNICIPIO">MUNICIPIO</option>
                                                             <option value="PASEO ALTO">PASEO ALTO</option>
                                                             <option value="POBLADO">POBLADO</option>
-                                                        </InputSelect>
+                                                        </SelectorValidado>
                                                     </div>
                                                     <div class="col-md-8">
                                                         <label class="form-label fw-bold">Dirección <span class="text-danger">*</span></label>
-                                                        <InputText @bind-Value="nuevoCliente.Direccion" class="form-control" placeholder="Nombre de la calle" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Direccion" class="form-control" placeholder="Nombre de la calle" />
                                                     </div>
                                                     <div class="col-md-4">
                                                         <label class="form-label fw-bold">Número <span class="text-danger">*</span></label>
-                                                        <InputText @bind-Value="nuevoCliente.Numero" class="form-control" placeholder="Nº" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Numero" class="form-control" placeholder="Nº" />
                                                     </div>
                                                     <div class="col-md-3">
                                                         <label class="form-label fw-bold">Escalera</label>
-                                                        <InputText @bind-Value="nuevoCliente.Escalera" class="form-control" placeholder="Esc." />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Escalera" class="form-control" placeholder="Esc." />
                                                     </div>
                                                     <div class="col-md-3">
                                                         <label class="form-label fw-bold">Piso</label>
-                                                        <InputText @bind-Value="nuevoCliente.Piso" class="form-control" placeholder="Piso" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Piso" class="form-control" placeholder="Piso" />
                                                     </div>
                                                     <div class="col-md-2">
                                                         <label class="form-label fw-bold">Puerta</label>
-                                                        <InputText @bind-Value="nuevoCliente.Puerta" class="form-control" placeholder="Pta." />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Puerta" class="form-control" placeholder="Pta." />
                                                     </div>
                                                     <div class="col-md-4">
                                                         <label class="form-label fw-bold">Código Postal <span class="text-danger">*</span></label>
@@ -305,19 +302,19 @@
                                                     </div>
                                                     <div class="col-md-4">
                                                         <label class="form-label fw-bold">Aclarador</label>
-                                                        <InputText @bind-Value="nuevoCliente.Aclarador" class="form-control" placeholder="Información adicional" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Aclarador" class="form-control" placeholder="Información adicional" />
                                                     </div>
                                                     <div class="col-md-4">
                                                         <label class="form-label fw-bold">Población <span class="text-danger">*</span></label>
-                                                        <InputText @bind-Value="nuevoCliente.Poblacion" class="form-control" placeholder="Ciudad/Pueblo" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Poblacion" class="form-control" placeholder="Ciudad/Pueblo" />
                                                     </div>
                                                     <div class="col-md-4">
                                                         <label class="form-label fw-bold">Provincia <span class="text-danger">*</span></label>
-                                                        <InputText @bind-Value="nuevoCliente.Provincia" class="form-control" placeholder="Provincia" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Provincia" class="form-control" placeholder="Provincia" />
                                                     </div>
                                                     <div class="col-md-12">
                                                         <label class="form-label fw-bold">IBAN <span class="text-danger">*</span></label>
-                                                        <InputText @bind-Value="nuevoCliente.Iban" class="form-control" maxlength="24" placeholder="ES00 0000 0000 0000 0000 0000" />
+                                                        <TextoValidado @bind-Value="nuevoCliente.Iban" class="form-control" maxlength="24" placeholder="ES00 0000 0000 0000 0000 0000" />
                                                     </div>
                                                     
                                                     @* Sección de Archivos Adjuntos *@
@@ -327,11 +324,11 @@
                                                         </h6>
                                                     </div>
 
-                                                    @foreach (var tipo in new[] { "DNIParticular", "DNIPyme", "CIFPyme", "EscriturasPyme" }.Where(nuevoCliente.AdmiteTipoFichero))
+                                                    @foreach (var tipo in new[] { "DNIParticular", "DNIPyme", "CIFPyme", "EscriturasPyme" }.Where(t => ValidezDocumentoIdentidad.AdmiteTipo(nuevoCliente, t)))
                                                     {
                                                         var archivosPendientes = archivosPendientesCliente.ContainsKey(tipo) 
                                                             ? archivosPendientesCliente[tipo] 
-                                                            : new List<(string nombreArchivo, byte[] contenido)>();
+                                                            : new List<(string nombreArchivo, byte[] contenido, ValidezDocumentoIdentidad validez)>();
                                                         
                                                         <div class="col-md-6">
                                                             <div class="card h-100">
@@ -358,6 +355,12 @@
                                                                                             <div class="text-muted">
                                                                                                 <small>(pendiente de guardar)</small>
                                                                                             </div>
+                                                                                            @if (ValidezDocumentoIdentidad.EsDni(tipo))
+                                                                                            {
+                                                                                                <ValidezDni @bind-FechaValidez="archivo.validez.FechaValidez"
+                                                                                                    @bind-ValidezPermanente="archivo.validez.ValidezPermanente"
+                                                                                                    Etiqueta="@archivo.nombreArchivo" CampoValidacion="@($"Validez:{tipo}:{index}")" />
+                                                                                            }
                                                                                         </div>
                                                                                         <button type="button" class="btn btn-outline-danger btn-sm ms-2" 
                                                                                                 @onclick="() => EliminarArchivoPendiente(tipo, index)" 
@@ -373,7 +376,8 @@
                                                                     @* Campo para subir nuevos archivos *@
                                                                     <div>
                                                                         <label class="form-label small mb-1">Agregar archivo:</label>
-                                                                        <InputFile OnChange="(e) => SubirArchivo(e, tipo)" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" />
+                                                                        <InputFile OnChange="(e) => SubirArchivo(e, tipo)" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png"  data-validation-field="@($"Archivo:{tipo}")" />
+                                                                        <MensajeCampo Nombre="@($"Archivo:{tipo}")" />
                                                                         <small class="text-muted">PDF, JPG o PNG (máx. 10MB)</small>
                                                                     </div>
                                                                 </div>
@@ -439,6 +443,7 @@
                         <!-- PASO 3: Formulario Contrato -->
                         <EditForm Model="nuevoContrato" OnValidSubmit="GuardarContrato">
                             <DataAnnotationsValidator />
+                            <ValidacionFormulario @ref="validacionContrato" />
                             <div class="card">
                                 <div class="card-header bg-white d-flex justify-content-between align-items-center">
                                     <h6 class="mb-0"><i class="bi bi-file-text me-2"></i>Paso 3: Datos del Contrato</h6>
@@ -456,7 +461,7 @@
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Estado</label>
-                                            <InputSelect @bind-Value="nuevoContrato.Estado" class="form-select">
+                                            <SelectorValidado @bind-Value="nuevoContrato.Estado" class="form-select">
                                                 <option value="">Seleccione...</option>
                                                 <option value="Pte Carga">Pte Carga</option>
                                                 <option value="Solicitado">Solicitado</option>
@@ -473,15 +478,16 @@
                                                 <option value="Cancelado">Cancelado</option>
                                                 <option value="Scoring">Scoring</option>
                                                 <option value="Retrocomision">Retrocomision</option>
-                                            </InputSelect>
+                                            </SelectorValidado>
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Fecha Alta</label>
-                                            <input type="date" class="form-control" @bind="nuevoContrato.FechaAlta" @bind:format="yyyy-MM-dd" />
+                                            <input type="date" class="form-control" @bind="nuevoContrato.FechaAlta" @bind:format="yyyy-MM-dd"  data-validation-native="true" data-validation-field="FechaAlta" />
+                                            <MensajeCampo Nombre="FechaAlta" />
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">ID Contrato Externo <small class="text-muted">(opcional)</small></label>
-                                            <InputText @bind-Value="nuevoContrato.IdContratoExterno" class="form-control" placeholder="ID proporcionado por la empresa" disabled="@(!AuthService.EsAdminOBackoffice)" />
+                                            <TextoValidado @bind-Value="nuevoContrato.IdContratoExterno" class="form-control" placeholder="ID proporcionado por la empresa" disabled="@(!AuthService.EsAdminOBackoffice)" />
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Comercial asociado <span class="text-danger">*</span></label>
@@ -499,13 +505,13 @@
                                         </div>
                                         <div class="col-md-12">
                                             <label class="form-label fw-bold">Usuario proveedor</label>
-                                            <InputSelect @bind-Value="nuevoContrato.UsuarioComercializadoraId" class="form-select" disabled="@(empresaSeleccionada == null)">
+                                            <SelectorValidado @bind-Value="nuevoContrato.UsuarioComercializadoraId" class="form-select" disabled="@(empresaSeleccionada == null)">
                                                 <option value="">Sin asignar</option>
                                                 @foreach (var usuario in usuariosProveedorAlarmas)
                                                 {
                                                     <option value="@usuario.Id">@usuario.NombreUsuario</option>
                                                 }
-                                            </InputSelect>
+                                            </SelectorValidado>
                                         </div>
                                         <div class="col-md-12 mt-3">
                                             <div class="form-check">
@@ -523,7 +529,8 @@
                                             <div class="form-check">
                                                 <input type="checkbox" class="form-check-input" id="chkTitularIbanDiferenteAla" 
                                                        @bind="nuevoContrato.TitularIbanDiferente" 
-                                                       @bind:after="LimpiarCamposTitularIbanSiNoMarcado" />
+                                                       @bind:after="LimpiarCamposTitularIbanSiNoMarcado"  data-validation-native="true" data-validation-field="TitularIbanDiferente" />
+                                                <MensajeCampo Nombre="TitularIbanDiferente" />
                                                 <label class="form-check-label fw-bold" for="chkTitularIbanDiferenteAla">
                                                     El titular del IBAN es diferente al cliente
                                                 </label>
@@ -533,15 +540,15 @@
                                         {
                                             <div class="col-md-4">
                                                 <label class="form-label fw-bold">DNI Titular IBAN</label>
-                                                <InputText @bind-Value="nuevoContrato.TitularIbanDni" class="form-control" placeholder="DNI/NIF/CIF" />
+                                                <TextoValidado @bind-Value="nuevoContrato.TitularIbanDni" class="form-control" placeholder="DNI/NIF/CIF" />
                                             </div>
                                             <div class="col-md-4">
                                                 <label class="form-label fw-bold">Nombre Titular IBAN</label>
-                                                <InputText @bind-Value="nuevoContrato.TitularIbanNombre" class="form-control" placeholder="Nombre completo" />
+                                                <TextoValidado @bind-Value="nuevoContrato.TitularIbanNombre" class="form-control" placeholder="Nombre completo" />
                                             </div>
                                             <div class="col-md-4">
                                                 <label class="form-label fw-bold">Número IBAN</label>
-                                                <InputText @bind-Value="nuevoContrato.TitularIbanNumero" class="form-control" placeholder="ES00 0000 0000 0000 0000 0000" />
+                                                <TextoValidado @bind-Value="nuevoContrato.TitularIbanNumero" class="form-control" placeholder="ES00 0000 0000 0000 0000 0000" />
                                             </div>
                                         }
                                         
@@ -552,28 +559,28 @@
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label fw-bold">Tipo de Inmueble</label>
-                                            <InputSelect class="form-select" @bind-Value="nuevoContrato.TipoAlarma" @bind-Value:after="LimpiarSubtipo">
+                                            <SelectorValidado class="form-select" @bind-Value="nuevoContrato.TipoAlarma" @bind-Value:after="LimpiarSubtipo">
                                                 <option value="">-- Seleccionar --</option>
                                                 <option value="Hogar">Hogar</option>
                                                 <option value="Negocio">Negocio</option>
-                                            </InputSelect>
+                                            </SelectorValidado>
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label fw-bold">Subtipo</label>
                                             @if (nuevoContrato.TipoAlarma == "Hogar")
                                             {
-                                                <InputSelect class="form-select" @bind-Value="nuevoContrato.SubtipoInmueble">
+                                                <SelectorValidado class="form-select" @bind-Value="nuevoContrato.SubtipoInmueble">
                                                     <option value="">-- Seleccionar --</option>
                                                     <option value="Piso">Piso</option>
                                                     <option value="Bajo">Bajo</option>
                                                     <option value="Atico">Ático</option>
                                                     <option value="Adosado">Adosado</option>
                                                     <option value="Chalet">Chalet</option>
-                                                </InputSelect>
+                                                </SelectorValidado>
                                             }
                                             else if (nuevoContrato.TipoAlarma == "Negocio")
                                             {
-                                                <InputSelect class="form-select" @bind-Value="nuevoContrato.SubtipoInmueble">
+                                                <SelectorValidado class="form-select" @bind-Value="nuevoContrato.SubtipoInmueble">
                                                     <option value="">-- Seleccionar --</option>
                                                     <option value="Comercio">Comercio</option>
                                                     <option value="Bar">Bar</option>
@@ -584,11 +591,11 @@
                                                     <option value="Clinica">Clínica</option>
                                                     <option value="Despacho">Despacho</option>
                                                     <option value="Joyeria">Joyería</option>
-                                                </InputSelect>
+                                                </SelectorValidado>
                                             }
                                             else
                                             {
-                                                <InputText class="form-control" @bind-Value="nuevoContrato.SubtipoInmueble" placeholder="Seleccione primero el tipo" disabled />
+                                                <TextoValidado class="form-control" @bind-Value="nuevoContrato.SubtipoInmueble" placeholder="Seleccione primero el tipo" disabled />
                                             }
                                         </div>
 
@@ -599,27 +606,29 @@
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Kit</label>
-                                            <select class="form-select" value="@nuevoContrato.KitAlarma" @onchange="OnKitAlarmaChanged">
+                                            <select class="form-select" value="@nuevoContrato.KitAlarma" @onchange="OnKitAlarmaChanged" data-validation-native="true" data-validation-field="KitAlarma">
                                                 <option value="">-- Seleccionar Kit --</option>
                                                 @foreach (var tarifa in tarifasKit)
                                                 {
                                                     <option value="@tarifa.NombreTarifa">@tarifa.NombreTarifa - @tarifa.CuotaMensual.ToString("N2")€</option>
                                                 }
                                             </select>
+                                            <MensajeCampo Nombre="KitAlarma" />
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Opcionales</label>
-                                            <InputText class="form-control" @bind-Value="nuevoContrato.OpcionalesAlarma" placeholder="Ej: Cámara adicional" />
+                                            <TextoValidado class="form-control" @bind-Value="nuevoContrato.OpcionalesAlarma" placeholder="Ej: Cámara adicional" />
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Campaña</label>
-                                            <select class="form-select" @bind="nuevoContrato.CampanaAlarma">
+                                            <select class="form-select" @bind="nuevoContrato.CampanaAlarma" data-validation-native="true" data-validation-field="CampanaAlarma">
                                                 <option value="">-- Sin Campaña --</option>
                                                 @foreach (var tarifa in tarifasCampana)
                                                 {
                                                     <option value="@tarifa.NombreTarifa">@tarifa.NombreTarifa - @tarifa.CuotaMensual.ToString("N2")€</option>
                                                 }
                                             </select>
+                                            <MensajeCampo Nombre="CampanaAlarma" />
                                         </div>
                                         
                                         <!-- Dirección de Instalación -->
@@ -637,30 +646,30 @@
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Tipo de Vía</label>
-                                            <InputSelect class="form-select" @bind-Value="nuevoContrato.TipoViaInstalacion">
+                                            <SelectorValidado class="form-select" @bind-Value="nuevoContrato.TipoViaInstalacion">
                                                 <option value="">-- Seleccionar --</option>
                                                 <option value="CALLE">CALLE</option>
                                                 <option value="AVENIDA">AVENIDA</option>
                                                 <option value="PLAZA">PLAZA</option>
                                                 <option value="CARRETERA">CARRETERA</option>
                                                 <option value="PASEO">PASEO</option>
-                                            </InputSelect>
+                                            </SelectorValidado>
                                         </div>
                                         <div class="col-md-8">
                                             <label class="form-label fw-bold">Dirección</label>
-                                            <InputText class="form-control" @bind-Value="nuevoContrato.DireccionInstalacionAlarma" placeholder="Nombre de la calle" />
+                                            <TextoValidado class="form-control" @bind-Value="nuevoContrato.DireccionInstalacionAlarma" placeholder="Nombre de la calle" />
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Número</label>
-                                            <InputText class="form-control" @bind-Value="nuevoContrato.NumeroInstalacion" placeholder="Nº" />
+                                            <TextoValidado class="form-control" @bind-Value="nuevoContrato.NumeroInstalacion" placeholder="Nº" />
                                         </div>
                                         <div class="col-md-3">
                                             <label class="form-label fw-bold">Piso <small class="text-muted">(opcional)</small></label>
-                                            <InputText class="form-control" @bind-Value="nuevoContrato.PisoInstalacion" placeholder="Piso" />
+                                            <TextoValidado class="form-control" @bind-Value="nuevoContrato.PisoInstalacion" placeholder="Piso" />
                                         </div>
                                         <div class="col-md-3">
                                             <label class="form-label fw-bold">Puerta <small class="text-muted">(opcional)</small></label>
-                                            <InputText class="form-control" @bind-Value="nuevoContrato.PuertaInstalacion" placeholder="Puerta" />
+                                            <TextoValidado class="form-control" @bind-Value="nuevoContrato.PuertaInstalacion" placeholder="Puerta" />
                                         </div>
                                         <div class="col-md-4">
                                             <label class="form-label fw-bold">Código Postal</label>
@@ -677,16 +686,16 @@
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label fw-bold">Localidad</label>
-                                            <InputText class="form-control" @bind-Value="nuevoContrato.LocalidadInstalacion" placeholder="Localidad" />
+                                            <TextoValidado class="form-control" @bind-Value="nuevoContrato.LocalidadInstalacion" placeholder="Localidad" />
                                         </div>
                                         <div class="col-md-6">
                                             <label class="form-label fw-bold">Provincia</label>
-                                            <InputText class="form-control" @bind-Value="nuevoContrato.ProvinciaInstalacion" placeholder="Provincia" />
+                                            <TextoValidado class="form-control" @bind-Value="nuevoContrato.ProvinciaInstalacion" placeholder="Provincia" />
                                         </div>
                                         
                                         <div class="col-md-12">
                                             <label class="form-label fw-bold">Observaciones</label>
-                                            <InputTextArea @bind-Value="nuevoContrato.Observaciones" class="form-control" rows="3" placeholder="Añada observaciones relevantes del contrato" />
+                                            <AreaTextoValidada @bind-Value="nuevoContrato.Observaciones" class="form-control" rows="3" placeholder="Añada observaciones relevantes del contrato" />
                                         </div>
                                         
                                         <!-- Documentos Adjuntos -->
@@ -697,7 +706,8 @@
                                         <div class="col-md-6">
                                             <label class="form-label fw-bold">Factura de Alarmas</label>
                                             <small class="text-muted d-block mb-1">(PDF, JPG, PNG, DOC o DOCX - máx. 10MB)</small>
-                                            <InputFile OnChange="CargarFacturaAlarmas" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple />
+                                            <InputFile OnChange="CargarFacturaAlarmas" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple  data-validation-field="Facturas" />
+                                            <MensajeCampo Nombre="Facturas" />
                                             @if (facturasPendientes.Any())
                                             {
                                                 <div class="mt-2">
@@ -763,6 +773,8 @@
 }
 
 @code {
+    private ValidacionFormulario? validacionCliente;
+    private ValidacionFormulario? validacionContrato;
     [Parameter] public EventCallback OnContratoCreado { get; set; }
     [Parameter] public EventCallback OnCerrar { get; set; }
 
@@ -791,7 +803,7 @@
     private List<Usuario> usuariosProveedorAlarmas = new();
 
     // Archivos adjuntos
-    private Dictionary<string, List<(string nombreArchivo, byte[] contenido)>> archivosPendientesCliente = new();
+    private Dictionary<string, List<(string nombreArchivo, byte[] contenido, ValidezDocumentoIdentidad validez)>> archivosPendientesCliente = new();
     private List<FicheroCliente> ficherosCliente = new();
     private List<(string nombreArchivo, byte[] contenido)> facturasPendientes = new();
     
@@ -963,6 +975,29 @@
     private async Task CrearNuevoCliente()
     {
         if (nuevoCliente == null) return;
+        mensajeError = string.Empty;
+        if (validacionCliente != null && !validacionCliente.ValidarCampos()) return;
+        foreach (var grupo in archivosPendientesCliente.Where(x => ValidezDocumentoIdentidad.AdmiteTipo(nuevoCliente, x.Key) && ValidezDocumentoIdentidad.EsDni(x.Key)))
+        {
+            for (var i = 0; i < grupo.Value.Count; i++)
+            {
+                if (!grupo.Value[i].validez.Informada)
+                {
+                    mensajeError = "Indica la fecha de validez del DNI o selecciona Permanente.";
+                    validacionCliente?.MostrarError($"Validez:{grupo.Key}:{i}", mensajeError);
+                    return;
+                }
+            }
+            var nif = ValidezDocumentoIdentidad.ObtenerNif(nuevoCliente, grupo.Key);
+            if (grupo.Value.Count > 0 && (string.IsNullOrWhiteSpace(nif) || nif.Trim().Length > 20 ||
+                (grupo.Key == "DNIPyme" && nuevoCliente.TipoCliente == "Pyme" &&
+                 string.Equals(nif.Trim(), nuevoCliente.DniCif?.Trim(), StringComparison.OrdinalIgnoreCase))))
+            {
+                mensajeError = "Indica el NIF de la persona titular del DNI.";
+                validacionCliente?.MostrarError(grupo.Key == "DNIPyme" ? nameof(Cliente.Dni) : nameof(Cliente.DniCif), mensajeError);
+                return;
+            }
+        }
 
         try
         {
@@ -975,6 +1010,7 @@
                 if (nuevoCliente.Iban.Length != 24)
                 {
                     mensajeError = "El IBAN debe tener exactamente 24 caracteres.";
+                    validacionCliente?.MostrarError(nameof(Cliente.Iban), mensajeError);
                     return;
                 }
             }
@@ -991,6 +1027,8 @@
             if (!exito)
             {
                 mensajeError = mensaje;
+                if (mensaje == "Ya existe un cliente con este DNI" || mensaje == "Ya existe otro cliente con este DNI")
+                    validacionCliente?.MostrarError(nameof(Cliente.DniCif), mensaje);
                 StateHasChanged();
                 return;
             }
@@ -998,16 +1036,21 @@
             // Si hay archivos pendientes, guardarlos
             if (archivosPendientesCliente.Any() && nuevoCliente.Id > 0)
             {
-                foreach (var tipoArchivos in archivosPendientesCliente.Where(x => nuevoCliente.AdmiteTipoFichero(x.Key)))
+                foreach (var tipoArchivos in archivosPendientesCliente.Where(x => ValidezDocumentoIdentidad.AdmiteTipo(nuevoCliente, x.Key)))
                 {
                     foreach (var archivo in tipoArchivos.Value)
                     {
-                        await FicheroClienteService.GuardarArchivoAsync(
+                        var resultadoArchivo = await FicheroClienteService.GuardarArchivoAsync(
                             nuevoCliente.Id,
                             tipoArchivos.Key,
                             archivo.nombreArchivo,
-                            archivo.contenido
+                            archivo.contenido,
+                            archivo.validez.FechaValidez,
+                            archivo.validez.ValidezPermanente,
+                            ValidezDocumentoIdentidad.ObtenerNif(nuevoCliente, tipoArchivos.Key)
                         );
+                        if (!resultadoArchivo.exito)
+                            throw new InvalidOperationException($"Cliente creado, pero no se pudo guardar {archivo.nombreArchivo}: {resultadoArchivo.mensaje}");
                     }
                 }
                 // Limpiar archivos pendientes
@@ -1122,6 +1165,9 @@
     private async Task GuardarContrato()
     {
         if (nuevoContrato == null) return;
+        mensajeError = string.Empty;
+        validacionContrato?.Limpiar();
+        if (validacionContrato != null && !validacionContrato.ValidarCampos()) return;
 
         try
         {
@@ -1280,6 +1326,7 @@
     // Métodos para manejo de archivos adjuntos
     private async Task SubirArchivo(InputFileChangeEventArgs e, string tipoFichero)
     {
+        validacionCliente?.LimpiarCampo($"Archivo:{tipoFichero}");
         try
         {
             var archivo = e.File;
@@ -1288,6 +1335,7 @@
             if (archivo.Size > 10 * 1024 * 1024)
             {
                 mensajeError = "El archivo no puede superar los 10 MB";
+                validacionCliente?.MostrarError($"Archivo:{tipoFichero}", mensajeError);
                 return;
             }
 
@@ -1299,9 +1347,9 @@
             // Guardar en lista temporal (se guardará al crear el cliente)
             if (!archivosPendientesCliente.ContainsKey(tipoFichero))
             {
-                archivosPendientesCliente[tipoFichero] = new List<(string, byte[])>();
+                archivosPendientesCliente[tipoFichero] = new List<(string, byte[], ValidezDocumentoIdentidad)>();
             }
-            archivosPendientesCliente[tipoFichero].Add((archivo.Name, contenido));
+            archivosPendientesCliente[tipoFichero].Add((archivo.Name, contenido, new ValidezDocumentoIdentidad()));
             
             mensajeError = string.Empty;
             StateHasChanged();
@@ -1309,6 +1357,7 @@
         catch (Exception ex)
         {
             mensajeError = $"Error al subir archivo: {ex.Message}";
+            validacionCliente?.MostrarError($"Archivo:{tipoFichero}", mensajeError);
         }
     }
 
@@ -1333,12 +1382,14 @@
 
     private async Task CargarFacturaAlarmas(InputFileChangeEventArgs e)
     {
+        validacionContrato?.LimpiarCampo("Facturas");
         try
         {
             var archivo = e.File;
             if (archivo.Size > 10 * 1024 * 1024)
             {
                 mensajeError = "El archivo no debe superar los 10MB";
+                validacionContrato?.MostrarError("Facturas", mensajeError);
                 return;
             }
 
@@ -1353,6 +1404,7 @@
         catch (Exception ex)
         {
             mensajeError = $"Error al cargar el archivo: {ex.Message}";
+            validacionContrato?.MostrarError("Facturas", mensajeError);
         }
     }
 

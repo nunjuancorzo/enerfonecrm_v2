@@ -275,7 +275,7 @@ public class ContractSigningPdfService
         var esTelefonia = EsContratoTelefonia(contrato);
         var esAlarma = EsContratoAlarma(contrato);
         var servicioContratado = esTelefonia ? "telefonía" : esAlarma ? "alarmas" : "electricidad o gas natural";
-        var referencia = contrato.Id.ToString(CultureInfo.InvariantCulture);
+        var referencia = contrato.CodigoContrato;
         var empresa = configuracion?.NombreEmpresa ?? "ENERGIA Y TELEFONIA MERIDA S.L.";
         var direccion = configuracion?.Direccion ?? "C/ Almendralejo, 43 local 5";
         var cpCiudad = string.Join(", ", new[] { configuracion?.CodigoPostal, configuracion?.Ciudad }.Where(x => !string.IsNullOrWhiteSpace(x)));

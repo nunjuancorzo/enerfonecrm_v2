@@ -1,0 +1,72 @@
+@using EnerfoneCRM.Models
+@using EnerfoneCRM.Services
+@inject AuthService AuthService
+@inject RenovacionesService RenovacionesService
+@inject ContratoService ContratoService
+@inject ILogger<ResumenRenovacion> Logger
+
+@if (Contrato != null && AuthService.EstaAutenticado && AuthService.EmpresaId > 0 && AuthService.PuedeVerContratos && (AuthService.EsAdminOBackoffice || AuthService.EsUsuario))
+{
+    <section class="card mb-3" aria-label="Renovación">
+        <div class="card-header"><strong>Renovación</strong></div>
+        <div class="card-body">
+            @if (!string.IsNullOrEmpty(error)) { <div class="alert alert-danger" role="alert">@error</div> }
+            @if (Contrato.FechaActivo is DateTime activo)
+            {
+                var aniversario = activo.AddYears(1).Date;
+                var dias = (aniversario - DateTime.Today).Days;
+                <p class="mb-1"><strong>Aniversario:</strong> @aniversario.ToString("dd/MM/yyyy") · @(dias < 0 ? $"Vencido hace {-(long)dias} días" : dias == 0 ? "Cumple hoy" : $"Faltan {dias} días") (@dias)</p>
+            }
+            else { <p class="mb-1">Sin fecha de activación.</p> }
+            @if (Contrato.ContratoOrigenId is int origen)
+            {
+                <p class="mb-1">Contrato de origen: <a href="@($"/contratos/energia?id={origen}")">Ver contrato @(Contrato.NumeroRenovacion > 1 ? $"R{origen}" : origen.ToString())</a> · Renovación nº @Contrato.NumeroRenovacion</p>
+            }
+            @if (Contrato.RenovadoPorId is int renovado)
+            {
+                <p class="mb-1">Renovado por: <a href="@($"/contratos/energia?id={renovado}")">R@renovado</a></p>
+            }
+            @if (Contrato.EsRenovacion)
+            {
+                <p class="mb-1">Comisión: @(Contrato.RenovacionComisionable == true ? "Sí" : Contrato.RenovacionComisionable == false ? "No" : "Pendiente de determinar")</p>
+            }
+            @if (Contrato.RenovacionDescartada)
+            {
+                <p class="mb-1"><strong>No renovar:</strong> @Contrato.RenovacionDescartadaMotivo
+                    @if (Contrato.RenovacionDescartadaFecha is DateTime fecha) { <span> · @fecha.ToString("dd/MM/yyyy HH:mm")</span> }
+                </p>
+                @if (AuthService.EsAdminOBackoffice)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-primary me-2" disabled="@ocupado" @onclick="ReabrirAsync">Reabrir renovación</button>
+                }
+            }
+            <a href="/renovaciones">Volver a renovaciones</a>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter] public Contrato? Contrato { get; set; }
+    [Parameter] public EventCallback OnActualizado { get; set; }
+    private bool ocupado;
+    private string? error;
+
+    private async Task ReabrirAsync()
+    {
+        if (Contrato == null || ocupado || !AuthService.EstaAutenticado || AuthService.EmpresaId <= 0 || !AuthService.PuedeVerContratos || !AuthService.EsAdminOBackoffice) return;
+        ocupado = true;
+        try
+        {
+            await RenovacionesService.ReabrirAsync(Contrato.Id);
+            Contrato.RenovacionDescartada = false;
+            Contrato.RenovacionDescartadaMotivo = null;
+            Contrato.RenovacionDescartadaPor = null;
+            Contrato.RenovacionDescartadaFecha = null;
+            error = null;
+            ContratoService.NotificarContratosActualizados();
+            await OnActualizado.InvokeAsync();
+        }
+        catch (Exception ex) { Logger.LogError(ex, "Error al reabrir renovación"); error = "No se pudo reabrir la renovación: " + ex.Message; }
+        finally { ocupado = false; }
+    }
+}

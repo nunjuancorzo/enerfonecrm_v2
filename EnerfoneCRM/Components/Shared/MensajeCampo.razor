@@ -1,0 +1,27 @@
+@using Microsoft.AspNetCore.Components.Forms
+@implements IDisposable
+
+@foreach (var mensaje in Contexto.GetValidationMessages(Campo))
+{
+    <div class="validation-message text-danger" role="alert">@mensaje</div>
+}
+
+@code {
+    [CascadingParameter] public EditContext Contexto { get; set; } = default!;
+    [Parameter, EditorRequired] public string Nombre { get; set; } = string.Empty;
+    private FieldIdentifier Campo => CamposFormulario.Obtener(Contexto).TryGetValue(Nombre, out var campo)
+        ? campo : new FieldIdentifier(Contexto.Model, Nombre);
+
+    protected override void OnInitialized()
+    {
+        Contexto.OnValidationStateChanged += Actualizar;
+    }
+
+    protected override void OnParametersSet()
+    {
+        CamposFormulario.Obtener(Contexto).TryAdd(Nombre, new FieldIdentifier(Contexto.Model, Nombre));
+    }
+
+    private void Actualizar(object? sender, ValidationStateChangedEventArgs args) => StateHasChanged();
+    public void Dispose() => Contexto.OnValidationStateChanged -= Actualizar;
+}

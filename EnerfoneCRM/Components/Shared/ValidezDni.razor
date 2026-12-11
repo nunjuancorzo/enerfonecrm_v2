@@ -1,0 +1,31 @@
+<div class="mt-2">
+    <label for="@fechaId" class="form-label small">Fecha de validez — @Etiqueta</label>
+    <input id="@fechaId" type="date" class="form-control form-control-sm"
+           value="@FechaValidez?.ToString("yyyy-MM-dd")" @onchange="CambiarFecha"
+           data-validation-field="@CampoValidacion" data-validation-native="true" />
+    <div class="form-check mt-1">
+        <input id="@permanenteId" type="checkbox" class="form-check-input" checked="@ValidezPermanente"
+               @onchange="CambiarPermanente" data-validation-field="@CampoValidacion" data-validation-native="true" />
+        <label for="@permanenteId" class="form-check-label">Permanente — @Etiqueta</label>
+    </div>
+    <MensajeCampo Nombre="@CampoValidacion" />
+</div>
+
+@code {
+    [Parameter] public DateTime? FechaValidez { get; set; }
+    [Parameter] public EventCallback<DateTime?> FechaValidezChanged { get; set; }
+    [Parameter] public bool ValidezPermanente { get; set; }
+    [Parameter] public EventCallback<bool> ValidezPermanenteChanged { get; set; }
+    [Parameter] public string Etiqueta { get; set; } = "DNI";
+    [Parameter] public string CampoValidacion { get; set; } = "ValidezDni";
+
+    private readonly string fechaId = $"validez-dni-{Guid.NewGuid():N}";
+    private readonly string permanenteId = $"permanente-dni-{Guid.NewGuid():N}";
+
+    private Task CambiarFecha(ChangeEventArgs e) =>
+        FechaValidezChanged.InvokeAsync(DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var fecha) ? fecha : null);
+
+    private Task CambiarPermanente(ChangeEventArgs e) =>
+        ValidezPermanenteChanged.InvokeAsync(e.Value is true);
+}

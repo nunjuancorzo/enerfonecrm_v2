@@ -133,6 +133,8 @@ builder.Services.AddScoped<ComercializadoraService>();
 builder.Services.AddScoped<OperadoraService>();
 builder.Services.AddScoped<EmpresaAlarmaService>();
 builder.Services.AddScoped<ContratoService>();
+builder.Services.AddScoped<RenovacionesService>();
+builder.Services.AddHostedService<RenovacionesNotificacionesWorker>();
 builder.Services.AddScoped<ClienteService>();
 builder.Services.AddScoped<TareaPendienteService>();
 builder.Services.AddScoped<FicheroClienteService>();

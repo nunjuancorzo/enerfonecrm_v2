@@ -9,6 +9,11 @@ using PdfSharpCore.Drawing;
 using PdfSharpCore.Pdf;
 using Xunit;
 using PdfLectura = UglyToad.PdfPig.PdfDocument;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace EnerfoneCRM.Tests;
 
@@ -150,6 +155,70 @@ public class OptimeContratoTests
         var solicitud = Solicitud();
         solicitud.RazonSocial = new string('W', 200);
         Assert.Throws<ValidationException>(() => OptimeFirmaService.GenerarDocumento(OptimeFirma.TipoContrato, solicitud, Fecha));
+    }
+
+    [Theory]
+    [InlineData("ausente")]
+    [InlineData("vacia")]
+    [InlineData("transparente")]
+    [InlineData("blanca")]
+    [InlineData("incorrecta")]
+    [InlineData("duplicada")]
+    [InlineData("demasiado-grande")]
+    public async Task ElAltaPublicaRechazaFirmasAusentesOInvalidasAntesDeGuardar(string caso)
+    {
+        var service = new OptimeService(new DbContextProvider(new ConfigurationBuilder().Build(), new HttpContextAccessor()));
+        var documentos = new List<OptimeDocumento>();
+        if (caso != "ausente")
+        {
+            documentos.Add(new OptimeDocumento
+            {
+                Tipo = OptimeDocumento.TipoFirma,
+                ContentType = "image/png",
+                Contenido = caso switch
+                {
+                    "vacia" => Array.Empty<byte>(),
+                    "transparente" => ImagenFirma(false),
+                    "blanca" => ImagenFirma(false, true),
+                    "incorrecta" => new byte[] { 1, 2, 3 },
+                    "demasiado-grande" => new byte[2 * 1024 * 1024 + 1],
+                    _ => ImagenFirma(true)
+                }
+            });
+        }
+        if (caso == "duplicada") documentos.Add(documentos[0]);
+
+        var error = await Assert.ThrowsAsync<ValidationException>(() => service.CrearAltaFirmadaAsync(Solicitud(), documentos));
+
+        Assert.Equal(OptimeService.ErrorFirmaObligatoria, error.Message);
+    }
+
+    [Fact]
+    public async Task ElAltaPublicaConFirmaVisibleContinuaConLasValidacionesDelAlta()
+    {
+        var service = new OptimeService(new DbContextProvider(new ConfigurationBuilder().Build(), new HttpContextAccessor()));
+        var solicitud = Solicitud();
+        solicitud.EmpresaId = 0;
+        var documento = new OptimeDocumento { Tipo = OptimeDocumento.TipoFirma, ContentType = "image/png", Contenido = ImagenFirma(true) };
+
+        var error = await Assert.ThrowsAsync<ValidationException>(() => service.CrearAltaFirmadaAsync(solicitud, new[] { documento }));
+
+        Assert.Equal("La empresa no es válida", error.Message);
+    }
+
+    private static byte[] ImagenFirma(bool conTrazo, bool fondoBlanco = false)
+    {
+        using var imagen = new Image<Rgba32>(32, 16);
+        if (fondoBlanco)
+            for (var y = 0; y < imagen.Height; y++)
+                for (var x = 0; x < imagen.Width; x++)
+                    imagen[x, y] = new Rgba32(255, 255, 255, 255);
+        if (conTrazo)
+            for (var x = 3; x < 29; x++)
+                imagen[x, 8] = new Rgba32(17, 24, 39, 255);
+        using var stream = new MemoryStream();
+        imagen.SaveAsPng(stream);
+        return stream.ToArray();
     }
 
     private static void AssertCamposRepresentacionVacios(UglyToad.PdfPig.Content.Page pagina)

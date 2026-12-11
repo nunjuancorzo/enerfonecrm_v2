@@ -3,7 +3,7 @@
 <div class="row g-2 mt-2">
     <div class="col-md-6">
         <label class="form-label form-label-sm fw-bold">Estado de @Etiqueta</label>
-        <InputSelect @bind-Value="Estado.Estado" class="form-select form-select-sm" disabled="@(!PuedeEditar)">
+        <SelectorValidado @bind-Value="Estado.Estado" data-validation-field="@($"EstadoServicio:{Estado.ClaveLinea}")" class="form-select form-select-sm" disabled="@(!PuedeEditar)">
             <option value="">-- Seleccionar --</option>
             @if (EsFibra)
             {
@@ -17,13 +17,13 @@
                 <option value="Pte activación">Pte activación</option>
                 <option value="Activado">Activado</option>
             }
-        </InputSelect>
+        </SelectorValidado>
     </div>
     @if (Estado.Estado == EstadoFinal)
     {
         <div class="col-md-6">
             <label class="form-label form-label-sm fw-bold">Fecha de instalación <span class="text-danger">*</span></label>
-            <InputDate Type="InputDateType.Date" @bind-Value="Estado.FechaInstalacion" class="form-control form-control-sm" disabled="@(!PuedeEditar)" />
+            <FechaValidada Type="InputDateType.Date" @bind-Value="Estado.FechaInstalacion" data-validation-field="@($"FechaServicio:{Estado.ClaveLinea}")" class="form-control form-control-sm" disabled="@(!PuedeEditar)" />
         </div>
     }
 </div>

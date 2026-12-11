@@ -168,7 +168,7 @@ else
                                         <td class="bg-light text-muted">
                                             @if (contrato.Id > 0)
                                             {
-                                                @contrato.Id
+                                                @contrato.CodigoContrato
                                             }
                                             else
                                             {
@@ -430,7 +430,7 @@ else
             {
                 // Leer el ID de la primera columna
                 int idContrato = 0;
-                if (rowData.Count > 0 && int.TryParse(rowData[0], out int parsedId))
+                if (rowData.Count > 0 && int.TryParse(RenovacionesReglas.CodigoBusqueda(rowData[0]), out int parsedId))
                 {
                     idContrato = parsedId;
                 }
@@ -740,7 +740,7 @@ else
                 
                 // Construir fila en formato TSV para portapapeles (compatible con Excel)
                 var fila = string.Join("\t",
-                    contratoOriginal.Id.ToString(),
+                    contratoOriginal.CodigoContrato,
                     contratoOriginal.UsuarioComercializadoraId?.ToString() ?? "",
                     contratoOriginal.NombreCliente ?? "",
                     contratoOriginal.Dni ?? "",
@@ -859,7 +859,7 @@ else
 
             // Leer el ID de la primera columna
             int idContrato = 0;
-            if (columnas.Length > 0 && int.TryParse(columnas[0].Trim(), out int parsedId))
+            if (columnas.Length > 0 && int.TryParse(RenovacionesReglas.CodigoBusqueda(columnas[0]), out int parsedId))
             {
                 idContrato = parsedId;
             }

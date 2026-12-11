@@ -23,6 +23,26 @@ Nueva funcionalidad que permite gestionar clientes de forma masiva directamente 
 - Validación de longitud de campos
 - Mensajes de error descriptivos por fila
 
+Al crear o actualizar clientes, también se valida el formato y el carácter de
+control del DNI (8 cifras y una letra), NIE (X/Y/Z, 7 cifras y una letra) o CIF
+de empresa. El documento debe coincidir con el tipo seleccionado; para Pyme se
+comprueba el CIF. Se admiten minúsculas y espacios exteriores, que se normalizan
+antes de guardar, pero no nombres ni separadores dentro del documento.
+Los registros existentes con documentos incorrectos deben corregirse para poder
+guardar cambios. Esta validación se aplica en la aplicación, no a inserciones SQL
+directas.
+La creación de clientes desde los modales de contratos de energía, telefonía y
+alarmas utiliza la misma validación: un documento incorrecto muestra el error y
+no permite crear el cliente ni avanzar al siguiente paso.
+
+En los formularios individuales de creación y edición de clientes y contratos,
+los errores se muestran junto al control correspondiente. Al guardar se enfoca
+el primer campo incorrecto y se selecciona su texto; si está en otra pestaña del
+contrato, esa pestaña se abre automáticamente. Al corregir el campo se elimina
+su error de guardado y se vuelve a comprobar su validación. Los fallos generales
+de conexión o persistencia conservan el aviso general. Las tablas de edición
+masiva mantienen su comportamiento por fila.
+
 ### 4. **Guardado Masivo**
 - Guarda todos los cambios en una sola operación
 - Diferencia entre creación y actualización automáticamente
@@ -37,7 +57,7 @@ Nueva funcionalidad que permite gestionar clientes de forma masiva directamente 
 | Tipo Cliente | Enum | **Sí** | - | Particular, Pyme, Autónomo |
 | Nombre | String | **Sí** | 255 | - |
 | Apellidos | String | No | 255 | - |
-| DNI/CIF | String | No | 50 | - |
+| DNI/CIF | String | **Sí** | 9 | Formato y carácter de control válidos |
 | Email | String | No | 255 | Validación de formato |
 | Teléfono | String | No | 20 | - |
 | Empresa | String | No | 255 | - |

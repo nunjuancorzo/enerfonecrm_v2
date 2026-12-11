@@ -525,6 +525,8 @@ namespace EnerfoneCRM.Services
         /// </summary>
         private async Task<decimal> ObtenerComisionBaseTarifaAsync(Contrato contrato, ApplicationDbContext context)
         {
+            if (contrato.EsRenovacion && contrato.RenovacionComisionable == false)
+                return 0m;
             try
             {
                 switch (contrato.Tipo?.ToLower())
