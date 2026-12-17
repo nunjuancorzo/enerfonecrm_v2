@@ -377,6 +377,7 @@ public class EmpresaIsolationTests
             var firma = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=");
             var resultado = await servicio.CompletarFirmaColaboradorAsync(token, firma);
             Assert.True(resultado.Exito, resultado.Mensaje);
+            Assert.Contains("no se pudo enviar", resultado.Mensaje);
             Assert.Equal(0, sesion.EmpresaId);
             sesion.Establecer(2, esSuperAdmin: true);
             Assert.NotNull((await servicio.ObtenerDocumentoColaboradorFirmadoAsync(usuario.Id, manual: false)).Contenido);

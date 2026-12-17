@@ -338,14 +338,19 @@ public class FirmaService
 
     public async Task<ResultadoFirma> CrearSolicitudColaboradorAsync(int usuarioId)
     {
+        await using var context = _dbContextProvider.CreateDbContext();
+        if (!context.EsSuperAdmin) return new(false, "Solo superadmin puede enviar documentación a firmar.");
+        return await CrearSolicitudColaboradorAsync(context, usuarioId);
+    }
+
+    internal async Task<ResultadoFirma> CrearSolicitudColaboradorAsync(ApplicationDbContext context, int usuarioId)
+    {
         if (!_configuration.GetValue("PublicSigning:Enabled", true))
             return new(false, "La firma pública está desactivada.");
         var token = _tokenService.Generar();
         string url;
         try { url = ConstruirUrlFirmaColaborador(_configuration["PublicSigning:BaseUrl"], token); }
         catch (ArgumentException excepcion) { return new(false, excepcion.Message); }
-        await using var context = _dbContextProvider.CreateDbContext();
-        if (!context.EsSuperAdmin) return new(false, "Solo superadmin puede enviar documentación a firmar.");
         var usuario = await context.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId);
         if (usuario == null) return new(false, "Colaborador no encontrado.");
         if (!EmailService.EsEmailValido(usuario.Email)) return new(false, "El colaborador no tiene un email valido.");
@@ -512,7 +517,15 @@ public class FirmaService
         var firmado = await _pdfService.GenerarDocumentoColaboradorFirmadoAsync(context, usuario, firma, ipFirma, fechaFirmaUtc);
         solicitud.DocumentoFirmado = firmado; solicitud.FirmaImagen = firma; solicitud.Estado = EstadoSolicitudFirma.Firmado; solicitud.FechaFirmaUtc = fechaFirmaUtc; solicitud.HashDocumentoFirmado = ContractSigningPdfService.CalcularHash(firmado); solicitud.IpFirma = ipFirma; solicitud.UserAgentFirma = ObtenerUserAgent();
         await context.SaveChangesAsync();
-        return new(true, "Contrato firmado correctamente.");
+        var email = await _emailService.EnviarContratoColaboradorFirmadoAsync(
+            context, solicitud.EmailDestinatario, solicitud.NombreDestinatario ?? usuario.NombreUsuario, firmado);
+        if (!email.exito)
+        {
+            _logger.LogWarning("No se pudo enviar el contrato firmado de la solicitud {SolicitudId} de empresa {EmpresaId}: {Error}",
+                solicitud.Id, context.EmpresaId, email.mensaje);
+            return new(true, "Contrato firmado correctamente, pero no se pudo enviar la copia por email. Contacta con superadmin para obtenerla.");
+        }
+        return new(true, "Contrato firmado correctamente. Hemos enviado una copia del PDF firmado a tu email para que puedas descargarla.");
     }
 
     public async Task<(byte[]? Contenido, string? Nombre)> ObtenerDocumentoPrivadoAsync(int contratoId, int documentoId)

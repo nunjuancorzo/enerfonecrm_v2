@@ -110,7 +110,7 @@
                                     }
                                     @if (AuthService.EsAdministrador && !AuthService.EsSuperAdmin)
                                     {
-                                        <li><a class="nav-link @ClaseRuta("ajustes/solicitar-usuario")" href="ajustes/solicitar-usuario"><i class="bi bi-person-plus"></i>Solicitar usuario</a></li>
+                                        <li><button type="button" class="nav-link w-100 text-start bg-transparent border-0" @onclick="() => mostrarModalSolicitudUsuario = true"><i class="bi bi-person-plus"></i>Solicitar usuario</button></li>
                                     }
                                     <li><a class="nav-link @ClaseRuta("tareas")" href="tareas"><i class="bi bi-list-check"></i>Tareas</a></li>
                                     <li><a class="nav-link @ClaseRuta("inicio-rapido")" href="inicio-rapido"><i class="bi bi-lightning-charge-fill"></i>Inicio Rápido</a></li>
@@ -160,6 +160,11 @@
         </div>
     </div>
 </nav>
+
+@if (mostrarModalSolicitudUsuario)
+{
+    <ModalSolicitarUsuario OnCerrar="() => mostrarModalSolicitudUsuario = false" />
+}
 
 <nav class="navbar navbar-expand-lg navbar-dark shadow-sm sticky-top d-none" style="background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 50%, #1a1a1a 100%); min-height: 80px; border-bottom: 2px solid rgba(255, 255, 255, 0.1); z-index: 1030;">
     <div class="container-fluid px-4">
@@ -594,6 +599,7 @@
 </style>
 
 @code {
+    private bool mostrarModalSolicitudUsuario;
     private bool cargado = false;
     private bool reaplicarPaletaTrasNavegacion;
     private string? logoUrl;

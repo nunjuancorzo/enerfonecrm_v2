@@ -72,6 +72,20 @@ public class DbContextProvider
         return context;
     }
 
+    internal async Task<ApplicationDbContext?> CreateRegistroInvitadoDbContextAsync(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 256) return null;
+        await using var auth = CreateAuthenticationDbContext();
+        var hash = new FirmaTokenService().Hash(token);
+        var ahora = DateTime.UtcNow;
+        var empresaId = await auth.SolicitudesAltaUsuario
+            .Where(s => s.TokenHash == hash && s.FechaCompletadaUtc == null && s.FechaCaducidadUtc > ahora)
+            .Select(s => (int?)s.EmpresaId).SingleOrDefaultAsync();
+        if (empresaId is not > 0 || !await auth.Empresas.AnyAsync(e => e.Id == empresaId && e.Activa))
+            return null;
+        return new ApplicationDbContext(CrearOpciones(), empresaId.Value) { PermitirAltaUsuarioInactiva = true };
+    }
+
     private async Task<int?> BuscarEmpresaPorTokenFirmaAsync<TEntity>(string token) where TEntity : class
     {
         if (typeof(TEntity) != typeof(SolicitudFirma) && typeof(TEntity) != typeof(SolicitudFirmaColaborador) && typeof(TEntity) != typeof(OptimeFirma))

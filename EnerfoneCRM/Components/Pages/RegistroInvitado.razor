@@ -1,0 +1,234 @@
+@page "/registro-invitado/{Token}"
+@layout Layout.EmptyLayout
+@using EnerfoneCRM.Models
+@using EnerfoneCRM.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject SolicitudAltaUsuarioService Solicitudes
+@inject ILogger<RegistroInvitado> Logger
+@rendermode InteractiveServer
+
+<PageTitle>Completar registro - Voltia Solutions</PageTitle>
+
+<div class="container py-4">
+    <div class="card shadow mx-auto" style="max-width: 760px">
+        <div class="card-body p-4">
+            <h2>Completar registro</h2>
+            @if (cargando)
+            {
+                <p role="status">Comprobando invitación...</p>
+            }
+            else if (invitacion == null)
+            {
+                <div class="alert alert-danger" role="alert">@error</div>
+            }
+            else if (completado)
+            {
+                <div class="alert alert-success" role="status">@mensaje</div>
+                <a href="/login">Ir al inicio de sesión</a>
+            }
+            else
+            {
+                <p>Empresa: <strong>@invitacion.Empresa</strong><br />Email: <strong>@invitacion.Email</strong><br />Rol: <strong>@invitacion.Rol</strong></p>
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <div class="alert alert-danger" role="alert">@error</div>
+                }
+                <EditForm Model="datos" OnValidSubmit="CompletarAsync">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="nombre-usuario" class="form-label">Nombre de usuario *</label>
+                            <InputText id="nombre-usuario" class="form-control" @bind-Value="datos.NombreUsuario" maxlength="45" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="telefono" class="form-label">Teléfono *</label>
+                            <InputText id="telefono" type="tel" class="form-control" @bind-Value="datos.Telefono" maxlength="20" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="nombre" class="form-label">Nombre *</label>
+                            <InputText id="nombre" class="form-control" @bind-Value="datos.Nombre" maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="apellidos" class="form-label">Apellidos *</label>
+                            <InputText id="apellidos" class="form-control" @bind-Value="datos.Apellidos" maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="nif" class="form-label">DNI o NIE *</label>
+                            <InputText id="nif" class="form-control" @bind-Value="datos.NifCif" maxlength="20" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="tipo-entidad" class="form-label">Tipo de entidad *</label>
+                            <InputSelect id="tipo-entidad" class="form-select" @bind-Value="datos.TipoEntidad">
+                                <option value="">Selecciona...</option>
+                                <option value="Autonomo">Autónomo</option>
+                                <option value="PYME">PYME</option>
+                            </InputSelect>
+                        </div>
+                        @if (Usuario.EsPyme(datos.TipoEntidad))
+                        {
+                            <div class="col-md-6">
+                                <label for="razon-social" class="form-label">Razón social *</label>
+                                <InputText id="razon-social" class="form-control" @bind-Value="datos.RazonSocialPyme" maxlength="200" />
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cif-pyme" class="form-label">CIF de la empresa *</label>
+                                <InputText id="cif-pyme" class="form-control" @bind-Value="datos.CifPyme" maxlength="20" />
+                            </div>
+                        }
+                        <div class="col-12">
+                            <label for="direccion" class="form-label">Dirección *</label>
+                            <InputText id="direccion" class="form-control" @bind-Value="datos.Direccion" maxlength="255" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="codigo-postal" class="form-label">Código postal *</label>
+                            <InputText id="codigo-postal" class="form-control" @bind-Value="datos.CodigoPostal" maxlength="5" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="localidad" class="form-label">Localidad *</label>
+                            <InputText id="localidad" class="form-control" @bind-Value="datos.Localidad" maxlength="100" />
+                        </div>
+                        <div class="col-12">
+                            <label for="iban" class="form-label">IBAN *</label>
+                            <InputText id="iban" class="form-control" @bind-Value="datos.NumeroCuenta" maxlength="34" />
+                        </div>
+                        @if (invitacion.Rol == "Proveedor")
+                        {
+                            <div class="col-md-6">
+                                <label for="tipo-proveedor" class="form-label">Tipo de proveedor *</label>
+                                <InputSelect id="tipo-proveedor" class="form-select" @bind-Value="datos.TipoProveedor" @bind-Value:after="CambiarTipoProveedor">
+                                    <option value="">Selecciona...</option>
+                                    <option value="energia">Energía</option>
+                                    <option value="telefonia">Telefonía</option>
+                                    <option value="alarmas">Alarmas</option>
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="proveedor" class="form-label">Proveedor *</label>
+                                <InputSelect id="proveedor" class="form-select" @bind-Value="datos.ProveedorId">
+                                    <option value="">Selecciona...</option>
+                                    @foreach (var proveedor in Proveedores)
+                                    {
+                                        <option value="@proveedor.Id">@proveedor.Nombre</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                        }
+                        <div class="col-md-6">
+                            <label for="password" class="form-label">Contraseña *</label>
+                            <InputText id="password" type="password" class="form-control" @bind-Value="datos.Password" autocomplete="new-password" maxlength="50" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="confirmar-password" class="form-label">Confirmar contraseña *</label>
+                            <InputText id="confirmar-password" type="password" class="form-control" @bind-Value="datos.ConfirmarPassword" autocomplete="new-password" maxlength="50" />
+                        </div>
+                        @if (datos.TipoEntidad == Usuario.TipoAutonomo)
+                        {
+                            <div class="col-12">
+                                <label for="dni" class="form-label">DNI o NIE (ambas caras) *</label>
+                                <InputFile id="dni" OnChange="CargarDniAsync" class="form-control" accept=".pdf,.jpg,.jpeg,.png" />
+                                @if (datos.Dni != null) { <small>@datos.Dni.Nombre</small> }
+                            </div>
+                        }
+                        @if (Usuario.EsPyme(datos.TipoEntidad))
+                        {
+                            <div class="col-md-6">
+                                <label for="cif" class="form-label">CIF *</label>
+                                <InputFile id="cif" OnChange="CargarCifAsync" class="form-control" accept=".pdf,.jpg,.jpeg,.png" />
+                                @if (datos.Cif != null) { <small>@datos.Cif.Nombre</small> }
+                            </div>
+                            <div class="col-md-6">
+                                <label for="poder" class="form-label">Poder de representación *</label>
+                                <InputFile id="poder" OnChange="CargarPoderAsync" class="form-control" accept=".pdf,.jpg,.jpeg,.png" />
+                                @if (datos.Poder != null) { <small>@datos.Poder.Nombre</small> }
+                            </div>
+                        }
+                    </div>
+                    <p class="form-text mt-3">Todos los campos son obligatorios. Los documentos deben ser PDF, JPG o PNG y no superar 5 MB cada uno.</p>
+                    <button class="btn btn-primary" type="submit" disabled="@enviando">@(enviando ? "Registrando..." : "Completar registro")</button>
+                </EditForm>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+    private readonly DatosRegistroInvitado datos = new();
+    private DatosInvitacion? invitacion;
+    private bool cargando = true;
+    private bool enviando;
+    private bool completado;
+    private string error = "";
+    private string mensaje = "";
+
+    private IEnumerable<OpcionProveedor> Proveedores => datos.TipoProveedor switch
+    {
+        "energia" => invitacion?.Comercializadoras ?? [],
+        "telefonia" => invitacion?.Operadoras ?? [],
+        "alarmas" => invitacion?.Alarmas ?? [],
+        _ => []
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            invitacion = await Solicitudes.ObtenerInvitacionAsync(Token);
+            if (invitacion == null) error = "La invitación no es válida, ha caducado o ya se ha utilizado.";
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            Logger.LogError(ex, "No se pudo consultar la invitación");
+            error = "No se pudo comprobar la invitación. Inténtalo más tarde.";
+        }
+        finally { cargando = false; }
+    }
+
+    private void CambiarTipoProveedor() => datos.ProveedorId = null;
+    private async Task CargarDniAsync(InputFileChangeEventArgs e) => datos.Dni = await CargarArchivoAsync(e);
+    private async Task CargarCifAsync(InputFileChangeEventArgs e) => datos.Cif = await CargarArchivoAsync(e);
+    private async Task CargarPoderAsync(InputFileChangeEventArgs e) => datos.Poder = await CargarArchivoAsync(e);
+
+    private async Task<DocumentoRegistro?> CargarArchivoAsync(InputFileChangeEventArgs e)
+    {
+        error = "";
+        try
+        {
+            if (e.File.Size is <= 0 or > 5 * 1024 * 1024)
+            {
+                error = "El documento debe tener contenido y no superar 5 MB.";
+                return null;
+            }
+            await using var stream = e.File.OpenReadStream(5 * 1024 * 1024);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            return new DocumentoRegistro(e.File.Name, buffer.ToArray());
+        }
+        catch (IOException ex)
+        {
+            Logger.LogWarning(ex, "No se pudo leer el documento de registro");
+            error = "No se pudo leer el documento. Vuelve a seleccionarlo.";
+            return null;
+        }
+    }
+
+    private async Task CompletarAsync()
+    {
+        if (enviando) return;
+        enviando = true;
+        error = "";
+        try
+        {
+            var resultado = await Solicitudes.CompletarAsync(Token, datos);
+            if (resultado.Exito) { completado = true; mensaje = resultado.Mensaje; }
+            else error = resultado.Mensaje;
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            Logger.LogError(ex, "No se pudo completar el registro");
+            error = "No se pudo completar el registro. Inténtalo más tarde.";
+        }
+        finally { enviando = false; }
+    }
+}

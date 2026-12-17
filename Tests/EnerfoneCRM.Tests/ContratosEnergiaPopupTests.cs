@@ -25,6 +25,41 @@ namespace EnerfoneCRM.Tests;
 
 public class ContratosEnergiaPopupTests
 {
+    public static IEnumerable<object[]> RolesCambioMasivo()
+    {
+        foreach (var pagina in new[] { typeof(ContratosEnergia), typeof(ContratosTelefonia), typeof(ContratosAlarmas) })
+        foreach (var rol in new[] { "Administrador", "Backoffice", "Colaborador", "Gestor", "Proveedor", "Director comercial", "Jefe de ventas" })
+            yield return new object[] { pagina, rol, rol is "Administrador" or "Backoffice" };
+    }
+
+    [Theory]
+    [MemberData(nameof(RolesCambioMasivo))]
+    public async Task CambioMasivoSoloPermiteAdministradorYBackoffice(Type tipoPagina, string rol, bool permitido)
+    {
+        var pagina = (ComponentBase)Activator.CreateInstance(tipoPagina)!;
+        var auth = (AuthService)RuntimeHelpers.GetUninitializedObject(typeof(AuthService));
+        SetField(auth, "_usuarioActual", new Usuario { Rol = rol });
+        tipoPagina.GetProperty("AuthService", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(pagina, auth);
+        SetField(pagina, "cargandoSesion", false);
+        SetField(pagina, "cargando", false);
+        SetField(pagina, "contratosSeleccionados", new HashSet<int> { 1 });
+        SetField(pagina, "contratos", new List<Contrato> { new() { Id = 1 } });
+
+        var contenido = Renderizar(pagina);
+        Assert.Equal(permitido, contenido.Contains("Cambiar Estado (") || contenido.Contains("Cambiar estado ("));
+        tipoPagina.GetMethod("MostrarModalCambioEstadoMasivo", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(pagina, null);
+        Assert.Equal(permitido, GetField<bool>(pagina, "mostrarModalCambioEstadoMasivo"));
+
+        SetField(pagina, "mostrarModalCambioEstadoMasivo", true);
+        var modal = Renderizar(pagina);
+        Assert.Equal(permitido, modal.Contains("Cambio de Estado Masivo") || modal.Contains("Cambio de estado masivo"));
+        await (Task)tipoPagina.GetMethod("AplicarCambioEstadoMasivo", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(pagina, null)!;
+        Assert.Equal(permitido ? "Debe seleccionar un estado y al menos un contrato" : "",
+            GetField<string>(pagina, "errorCambioEstadoMasivo"));
+    }
+
     [Theory]
     [InlineData("ES0021000000000001AA", null, true, false)]
     [InlineData(null, "ES0234000000000002BB", false, true)]
@@ -255,8 +290,12 @@ public class ContratosEnergiaPopupTests
         Assert.Contains("contract-signed-header", contenido);
         Assert.Contains("contract-loaded-header", contenido);
         Assert.True(contenido.IndexOf("contract-signed-header", StringComparison.Ordinal) < contenido.IndexOf("contract-loaded-header", StringComparison.Ordinal));
+        Assert.DoesNotContain(Enumerable.Range(0, frames.Count), i =>
+            frames.Array[i].FrameType == RenderTreeFrameType.Attribute &&
+            frames.Array[i].AttributeName == "data-label" &&
+            Equals(frames.Array[i].AttributeValue, "Código"));
         SetField(pagina, "contratosFiltrados", new List<Contrato>());
-        Assert.Contains("colspan=\"12\"", Renderizar(pagina));
+        Assert.Contains("colspan=\"11\"", Renderizar(pagina));
     }
 #pragma warning restore BL0005, BL0006
 
@@ -264,8 +303,8 @@ public class ContratosEnergiaPopupTests
     public void FooterMuestraVersionActualizada()
     {
         var contenido = Renderizar(new Footer());
-        Assert.Contains("Versión 30112026", contenido);
-        Assert.DoesNotContain("Versión 19112026", contenido);
+        Assert.Contains("Versión 14122026", contenido);
+        Assert.DoesNotContain("Versión 11122026", contenido);
     }
 
     [Theory]

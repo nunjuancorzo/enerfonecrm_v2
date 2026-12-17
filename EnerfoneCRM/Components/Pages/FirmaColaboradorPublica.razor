@@ -12,7 +12,7 @@
     <header class="firma-publica-header"><div class="firma-publica-brand">enerfone <span>CRM</span></div><h1>Documentacion de contratacion</h1><p>Consulta la documentacion y completa el proceso de firma.</p></header>
     @if (cargando) { <div class="text-center py-5"><div class="spinner-border text-primary"></div><p class="mt-3 text-muted">Cargando documentacion...</p></div> }
     else if (solicitud == null) { <div class="alert alert-danger">El enlace no es valido, ha caducado o ya no esta disponible.</div> }
-    else if (solicitud.Estado == EstadoSolicitudFirma.Firmado) { <div class="alert alert-success"><strong>Proceso completado.</strong><br />El contrato ya ha sido firmado.</div> }
+    else if (solicitud.Estado == EstadoSolicitudFirma.Firmado) { <div class="alert alert-success"><strong>Proceso completado.</strong><br />@(string.IsNullOrEmpty(mensajeFirma) ? "El contrato ya ha sido firmado." : mensajeFirma)</div> }
     else if (!confirmando)
     {
         <section class="firma-resumen"><p>Hola <strong>@solicitud.NombreDestinatario</strong>.</p><p class="mb-1">Tiene disponible la documentacion correspondiente a su contrato de colaboracion.</p><dl class="row small mb-0"><dt class="col-5">Tipo</dt><dd class="col-7">Contrato de colaboracion</dd><dt class="col-5">Valido hasta</dt><dd class="col-7">@solicitud.FechaCaducidadUtc.ToLocalTime().ToString("dd/MM/yyyy")</dd></dl></section>
@@ -28,11 +28,12 @@
 @code {
     [Parameter] public string Token { get; set; } = string.Empty;
     private SolicitudFirmaColaborador? solicitud; private bool cargando = true; private bool acepto; private bool confirmando; private bool canvasInicializado; private bool firmando; private string error = string.Empty;
+    private string mensajeFirma = string.Empty;
     protected override async Task OnInitializedAsync() { solicitud = await FirmaService.ObtenerSolicitudColaboradorAsync(Token); cargando = false; }
     protected override async Task OnAfterRenderAsync(bool firstRender) { if (confirmando && !canvasInicializado) { await JS.InvokeVoidAsync("publicSigning.start", "firmaColaboradorCanvas"); canvasInicializado = true; } }
     private async Task AbrirDocumento() { if (solicitud == null) return; await JS.InvokeVoidAsync("openFileInNewTab", "contrato-colaborador.pdf", Convert.ToBase64String(solicitud.DocumentoOriginal), "application/pdf"); }
     private async Task Limpiar() => await JS.InvokeVoidAsync("publicSigning.clear", "firmaColaboradorCanvas");
-    private async Task Firmar() { firmando = true; error = string.Empty; try { if (!await JS.InvokeAsync<bool>("publicSigning.hasInk", "firmaColaboradorCanvas")) { error = "No se ha añadido ninguna firma. Dibuje su firma para continuar."; return; } var data = await JS.InvokeAsync<string>("publicSigning.dataUrl", "firmaColaboradorCanvas"); var pos = data.IndexOf(','); if (pos < 0) { error = "No se ha añadido ninguna firma. Dibuje su firma para continuar."; return; } var ipPublicaCliente = await JS.InvokeAsync<string>("publicSigning.getPublicIp"); var result = await FirmaService.CompletarFirmaColaboradorAsync(Token, Convert.FromBase64String(data[(pos + 1)..]), ipPublicaCliente); if (result.Exito) solicitud = await FirmaService.ObtenerSolicitudColaboradorAsync(Token); else error = result.Mensaje; } catch (Exception) { error = "No se ha podido procesar la firma. Revise el recuadro e inténtelo de nuevo."; } finally { firmando = false; } }
+    private async Task Firmar() { firmando = true; error = string.Empty; try { if (!await JS.InvokeAsync<bool>("publicSigning.hasInk", "firmaColaboradorCanvas")) { error = "No se ha añadido ninguna firma. Dibuje su firma para continuar."; return; } var data = await JS.InvokeAsync<string>("publicSigning.dataUrl", "firmaColaboradorCanvas"); var pos = data.IndexOf(','); if (pos < 0) { error = "No se ha añadido ninguna firma. Dibuje su firma para continuar."; return; } var ipPublicaCliente = await JS.InvokeAsync<string>("publicSigning.getPublicIp"); var result = await FirmaService.CompletarFirmaColaboradorAsync(Token, Convert.FromBase64String(data[(pos + 1)..]), ipPublicaCliente); if (result.Exito) { mensajeFirma = result.Mensaje; solicitud = await FirmaService.ObtenerSolicitudColaboradorAsync(Token); } else error = result.Mensaje; } catch (Exception) { error = "No se ha podido procesar la firma. Revise el recuadro e inténtelo de nuevo."; } finally { firmando = false; } }
 }
 
 <style>

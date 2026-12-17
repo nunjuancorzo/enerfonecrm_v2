@@ -89,7 +89,7 @@
                             <div class="d-flex flex-wrap gap-2">
                                 @if (solicitudFirmaColaborador?.Estado != EstadoSolicitudFirma.Firmado)
                                 {
-                                    <button type="button" class="btn btn-primary" @onclick="EnviarContratoColaborador" disabled="@enviandoFirma"><i class="bi bi-send me-1"></i>Enviar documentación a firmar</button>
+                                    <button type="button" class="btn btn-primary" @onclick="EnviarContratoColaborador" disabled="@enviandoFirma"><i class="bi bi-send me-1"></i>@(solicitudFirmaColaborador == null ? "Enviar documentación a firmar" : "Reenviar documentación a firmar")</button>
                                 }
                                 @if (solicitudFirmaColaborador?.DocumentoFirmado != null)
                                 {

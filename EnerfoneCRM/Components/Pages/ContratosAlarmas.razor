@@ -262,7 +262,7 @@ else
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
                     <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>Listado de Contratos</h5>
                     <div class="d-flex gap-2">
-                        @if (contratosSeleccionados.Any() && AuthService.EsAdministrador)
+                        @if (contratosSeleccionados.Any() && AuthService.EsAdminOBackoffice)
                         {
                             <button class="btn btn-warning" @onclick="MostrarModalCambioEstadoMasivo">
                                 <i class="bi bi-arrow-repeat me-2"></i>Cambiar estado (@contratosSeleccionados.Count)
@@ -492,7 +492,7 @@ else
             </div>
         </div>
 
-        @if (mostrarModalCambioEstadoMasivo && AuthService.EsAdministrador)
+        @if (mostrarModalCambioEstadoMasivo && AuthService.EsAdminOBackoffice)
         {
             <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
                 <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
@@ -3063,7 +3063,7 @@ else
 
     private void MostrarModalCambioEstadoMasivo()
     {
-        if (!AuthService.EsAdministrador)
+        if (!AuthService.EsAdminOBackoffice)
         {
             return;
         }
@@ -3085,7 +3085,7 @@ else
 
     private async Task AplicarCambioEstadoMasivo()
     {
-        if (!AuthService.EsAdministrador || guardando) return;
+        if (!AuthService.EsAdminOBackoffice || guardando) return;
         if (string.IsNullOrEmpty(nuevoEstadoMasivo) || !contratosSeleccionados.Any())
         {
             errorCambioEstadoMasivo = "Debe seleccionar un estado y al menos un contrato";

@@ -295,7 +295,7 @@ else
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
                     <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>Listado de Contratos</h5>
                     <div class="d-flex gap-2">
-                        @if (contratosSeleccionados.Any() && AuthService.EsAdministrador)
+                        @if (contratosSeleccionados.Any() && AuthService.EsAdminOBackoffice)
                         {
                             <button class="btn btn-warning" @onclick="MostrarModalCambioEstadoMasivo">
                                 <i class="bi bi-arrow-repeat me-2"></i>Cambiar Estado (@contratosSeleccionados.Count)
@@ -349,7 +349,6 @@ else
                                                    @onchange="SeleccionarTodosContratosVisibles" 
                                                    checked="@(contratosFiltrados.Any() && contratosFiltrados.All(c => contratosSeleccionados.Contains(c.Id)))" />
                                         </th>
-                                        <th style="cursor: pointer;" @onclick='() => OrdenarPor("Id")'>Código</th>
                                         <th style="cursor: pointer; width: 75px;" @onclick='() => OrdenarPor("FechaCreacion")'>
                                             F. Creación
                                             @if (columnaOrden == "FechaCreacion")
@@ -402,7 +401,7 @@ else
                                     @if (contratosFiltrados == null || !contratosFiltrados.Any())
                                     {
                                         <tr>
-                                            <td colspan="12" class="text-center text-muted py-4">
+                                            <td colspan="11" class="text-center text-muted py-4">
                                                 <i class="bi bi-inbox" style="font-size: 3rem; opacity: 0.3;"></i>
                                                 <p class="mb-0 mt-2">No hay contratos registrados</p>
                                             </td>
@@ -422,7 +421,6 @@ else
                                                            @onchange="() => ToggleSeleccionContrato(contrato.Id)" 
                                                            checked="@contratosSeleccionados.Contains(contrato.Id)" />
                                                 </td>
-                                                <td data-label="Código"><small class="@textoClass">@contrato.CodigoContrato</small></td>
                                                 <td data-label="F. creación"><small class="@textoClass">@contrato.FechaCreacion?.ToString("dd/MM/yy")</small></td>
                                                 <td data-label="Estado">
                                                     <span class="badge @ObtenerColorEstado(contrato.Estado)" style="font-size: 0.75rem;">@contrato.Estado</span>
@@ -1683,7 +1681,7 @@ else
         }
 
         @* Modal para cambio de estado masivo *@
-        @if (mostrarModalCambioEstadoMasivo && AuthService.EsAdministrador)
+        @if (mostrarModalCambioEstadoMasivo && AuthService.EsAdminOBackoffice)
         {
             <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
                 <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
@@ -4451,7 +4449,7 @@ else
 
     private void MostrarModalCambioEstadoMasivo()
     {
-        if (!AuthService.EsAdministrador)
+        if (!AuthService.EsAdminOBackoffice)
         {
             return;
         }
@@ -4473,7 +4471,7 @@ else
 
     private async Task AplicarCambioEstadoMasivo()
     {
-        if (!AuthService.EsAdministrador)
+        if (!AuthService.EsAdminOBackoffice)
         {
             return;
         }

@@ -69,6 +69,9 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<HistoricoLiquidacion>().Property(l => l.Estado).IsConcurrencyToken();
         modelBuilder.Entity<HistoricoLiquidacion>().Property(l => l.TotalComisiones).IsConcurrencyToken();
         modelBuilder.Entity<Usuario>().HasIndex(usuario => usuario.NombreUsuario).IsUnique();
+        modelBuilder.Entity<SolicitudAltaUsuario>().HasIndex(solicitud => solicitud.TokenHash).IsUnique();
+        modelBuilder.Entity<SolicitudAltaUsuario>().HasIndex(solicitud => new { solicitud.EmpresaId, solicitud.Email }).IsUnique();
+        modelBuilder.Entity<SolicitudAltaUsuario>().Property(solicitud => solicitud.TokenHash).IsConcurrencyToken();
         modelBuilder.Entity<PerfilSuperAdmin>().Property(perfil => perfil.Id).ValueGeneratedNever();
         modelBuilder.Entity<PerfilSuperAdmin>().HasQueryFilter(perfil => EsSuperAdmin || (_autenticacion && !_publico));
         modelBuilder.Entity<Empresa>().HasQueryFilter(empresa => _publico || _autenticacion || EsSuperAdmin || empresa.Id == EmpresaId);
@@ -251,6 +254,7 @@ public class ApplicationDbContext : DbContext
     }
 
     public DbSet<Usuario> Usuarios { get; set; }
+    public DbSet<SolicitudAltaUsuario> SolicitudesAltaUsuario { get; set; }
     public DbSet<PerfilSuperAdmin> PerfilesSuperAdmin { get; set; }
     public DbSet<ConfiguracionEmpresa> ConfiguracionesEmpresa { get; set; }
     public DbSet<TarifaEnergia> TarifasEnergia { get; set; }

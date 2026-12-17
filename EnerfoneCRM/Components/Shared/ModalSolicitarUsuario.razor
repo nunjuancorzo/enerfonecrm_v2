@@ -1,0 +1,101 @@
+@using System.ComponentModel.DataAnnotations
+@using EnerfoneCRM.Services
+@inject AuthService AuthService
+@inject SolicitudAltaUsuarioService Solicitudes
+@inject ILogger<ModalSolicitarUsuario> Logger
+
+@if (AuthService.EstaAutenticado && AuthService.EsAdministrador && !AuthService.EsSuperAdmin && AuthService.EmpresaId > 0)
+{
+        <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="solicitud-titulo" style="background-color: rgba(0,0,0,0.5);" @onkeydown="OnModalKeyDown">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg">
+                    <EditForm Model="modelo" OnValidSubmit="EnviarAsync">
+                        <div class="modal-header bg-primary text-white">
+                            <h5 id="solicitud-titulo" class="modal-title"><i class="bi bi-person-plus me-2"></i>Solicitar usuario</h5>
+                            <button type="button" class="btn-close btn-close-white" aria-label="Cerrar" @onclick="CerrarModal" disabled="@enviando"></button>
+                        </div>
+                        <div class="modal-body">
+                            @if (!string.IsNullOrWhiteSpace(mensaje))
+                            {
+                                <div class="alert @(exito ? "alert-success" : "alert-danger")" role="alert">@mensaje</div>
+                            }
+                            @if (!exito)
+                            {
+                            <p class="text-muted">Introduce el email y el rol para enviar la invitación de registro.</p>
+                            <DataAnnotationsValidator />
+                            <div class="mb-3">
+                                <label for="solicitud-email" class="form-label">Email</label>
+                                <InputText id="solicitud-email" type="email" class="form-control" @bind-Value="modelo.Email" maxlength="45" disabled="@enviando" />
+                                <ValidationMessage For="@(() => modelo.Email)" />
+                            </div>
+                            <div class="mb-3">
+                                <label for="solicitud-rol" class="form-label">Rol</label>
+                                <InputSelect id="solicitud-rol" class="form-select" @bind-Value="modelo.Rol" disabled="@enviando">
+                                    <option value="">Selecciona un rol...</option>
+                                    @foreach (var rol in SolicitudAltaUsuarioService.RolesPermitidos)
+                                    {
+                                        <option value="@rol">@rol</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => modelo.Rol)" />
+                            </div>
+                            }
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" @onclick="CerrarModal" disabled="@enviando">@(exito ? "Cerrar" : "Cancelar")</button>
+                            @if (!exito)
+                            {
+                            <button type="submit" class="btn btn-primary" disabled="@enviando">
+                                @(enviando ? "Enviando..." : "Enviar solicitud")
+                            </button>
+                            }
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+}
+
+@code {
+    [Parameter] public EventCallback OnCerrar { get; set; }
+    private SolicitudModel modelo = new();
+    private bool enviando;
+    private bool exito;
+    private string mensaje = "";
+
+    private async Task CerrarModal()
+    {
+        if (!enviando) await OnCerrar.InvokeAsync();
+    }
+
+    private async Task OnModalKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") await CerrarModal();
+    }
+
+    private async Task EnviarAsync()
+    {
+        if (enviando || exito) return;
+        enviando = true;
+        mensaje = "";
+        try
+        {
+            (exito, mensaje) = await Solicitudes.SolicitarAsync(modelo.Email, modelo.Rol);
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            Logger.LogError(ex, "No se pudo completar la solicitud de usuario");
+            exito = false;
+            mensaje = "No se pudo completar la solicitud. Comprueba la conexión y la configuración.";
+        }
+        finally { enviando = false; }
+    }
+
+    private sealed class SolicitudModel
+    {
+        [Required(ErrorMessage = "El email es obligatorio."), EmailAddress(ErrorMessage = "Introduce un email válido."), StringLength(45)]
+        public string Email { get; set; } = "";
+        [Required(ErrorMessage = "Selecciona un rol.")]
+        public string Rol { get; set; } = "";
+    }
+}

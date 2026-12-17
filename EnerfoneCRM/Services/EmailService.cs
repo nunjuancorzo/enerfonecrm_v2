@@ -143,12 +143,40 @@ public class EmailService
         }
     }
 
+    internal async Task<(bool exito, string mensaje)> EnviarContratoColaboradorFirmadoAsync(
+        ApplicationDbContext context, string destinatario, string nombreDestinatario, byte[] pdf)
+    {
+        try
+        {
+            var config = await context.ConfiguracionesEmpresa.AsNoTracking().FirstOrDefaultAsync();
+            if (config == null) return (false, "No se encontró la configuración de la empresa.");
+            var asunto = "Tu contrato de colaboración firmado";
+            var cuerpo = PlantillaEmailFirma.CrearNotificacion(config, asunto, nombreDestinatario,
+                "Tu contrato de colaboración se ha firmado correctamente. Puedes descargar el PDF firmado adjunto a este correo.",
+                Array.Empty<(string Etiqueta, string Valor)>());
+            return await EnviarEmailConConfiguracionAsync(config, destinatario, asunto, cuerpo,
+                pdf, "contrato-colaboracion-firmado.pdf", "application/pdf", null, null, "logo-empresa");
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            return (false, $"No se pudo preparar el correo del contrato firmado: {ex.Message}");
+        }
+    }
+
     public async Task<(bool exito, string mensaje)> EnviarEmailSimpleAsync(
         string destinatario,
         string asunto,
         string cuerpoHtml)
     {
         return await EnviarEmailConAdjuntoAsync(destinatario, asunto, cuerpoHtml, Array.Empty<byte>(), string.Empty);
+    }
+
+    internal async Task<(bool exito, string mensaje)> EnviarEmailSimpleAsync(
+        ApplicationDbContext context, string destinatario, string asunto, string cuerpoHtml)
+    {
+        var config = await context.ConfiguracionesEmpresa.AsNoTracking().FirstOrDefaultAsync();
+        return await EnviarEmailConConfiguracionAsync(config, destinatario, asunto, cuerpoHtml,
+            Array.Empty<byte>(), string.Empty, "application/pdf", null, null, "logo-empresa");
     }
 
     public async Task<(bool exito, string mensaje)> ProbarConfiguracionSmtpAsync(ConfiguracionEmpresa config, string destinatario)
