@@ -1,6 +1,7 @@
-﻿@using EnerfoneCRM.Services
+@using EnerfoneCRM.Services
 @using EnerfoneCRM.Models
 @using EnerfoneCRM.Data
+@using EnerfoneCRM.Components.Shared
 @using Blazored.SessionStorage
 @using Blazored.LocalStorage
 @using System.Timers
@@ -9,399 +10,279 @@
 @inject ConfiguracionService ConfiguracionService
 @inject NavigationManager Navigation
 @inject ContratoService ContratoService
+@inject ContratosVistosService ContratosVistosService
 @inject RenovacionesService RenovacionesService
 @inject ILogger<NavMenu> Logger
 @inject ISessionStorageService SessionStorage
 @inject ILocalStorageService LocalStorage
 @inject IJSRuntime JS
-@inject AparienciaService AparienciaService
 @inject DbContextProvider DbContextProvider
 @implements IDisposable
 @rendermode InteractiveServer
 
-<nav class="navbar navbar-expand-lg navbar-dark sticky-top app-sidebar">
-    <div class="container-fluid px-3">
-        <a class="navbar-brand" href="home">
-            @if (cargado && AuthService.EstaAutenticado)
-            {
-                <img src="@LogoMenuUrl" alt="@(AuthService.EsSuperAdmin ? "Logo Voltia Solutions" : "Logo de la empresa")" class="crm-company-logo" />
-            }
+<aside class="app-sidebar" id="app-sidebar" aria-label="Navegación principal">
+    <div class="sb-brand">
+        <a href="home" class="sb-logo" aria-label="Voltia Solutions · Inicio">
+            <img src="voltia-logo.png?v=1" alt="Voltia Solutions" width="152" height="68" />
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSidebar" aria-controls="navbarSidebar" aria-expanded="false" aria-label="Abrir menú">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarSidebar">
-            @if (cargado && AuthService.EstaAutenticado)
-            {
-                <EnerfoneCRM.Components.EmpresaSelector />
-                <ul class="navbar-nav crm-sidebar-nav">
-                    <li><a class="nav-link @ClaseRuta("home")" href="home"><i class="bi bi-house-heart-fill"></i>Inicio</a></li>
-                    @if (AuthService.PuedeVerContratos)
-                    {
-                        <li>
-                            <details class="crm-nav-group" open="@(grupoPrincipalAbierto == "contrataciones")">
-                                <summary @onclick='() => AlternarGrupoPrincipal("contrataciones")' @onclick:preventDefault="true"><i class="bi bi-folder2-open"></i>Contrataciones</summary>
-                                <ul>
-                                    <li><a class="nav-link @ClaseRuta("nuevo-contrato")" href="nuevo-contrato"><i class="bi bi-file-earmark-plus"></i>Nuevo contrato</a></li>
-                                    @if (!AuthService.EsProveedor && AuthService.PuedeVerClientes)
-                                    {
-                                        <li><a class="nav-link @ClaseRuta("clientes")" href="clientes"><i class="bi bi-person-vcard-fill"></i>Clientes</a></li>
-                                    }
-                                    <li><a class="nav-link @ClaseRuta(RutaContratos)" href="@RutaContratos"><i class="bi bi-file-earmark-text"></i>Contratos</a></li>
-                                </ul>
-                            </details>
-                        </li>
-                    }
-                    @if (AuthService.PuedeVerTarifas)
-                    {
-                        <li>
-                            <details class="crm-nav-group" open="@(grupoPrincipalAbierto == "tarifas")">
-                                <summary @onclick='() => AlternarGrupoPrincipal("tarifas")' @onclick:preventDefault="true"><i class="bi bi-receipt-cutoff"></i>Tarifas</summary>
-                                <ul>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/luz")" href="tarifas/luz"><i class="bi bi-lightning-charge-fill"></i>Luz</a></li>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/gas")" href="tarifas/gas"><i class="bi bi-fire"></i>Gas</a></li>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/telefonia")" href="tarifas/telefonia"><i class="bi bi-telephone-fill"></i>Telefonía</a></li>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/alarmas")" href="tarifas/alarmas"><i class="bi bi-shield-check"></i>Alarmas</a></li>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/servicios")" href="tarifas/servicios"><i class="bi bi-gear-fill"></i>Servicios Luz</a></li>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/servicios-gas")" href="tarifas/servicios-gas"><i class="bi bi-gear-fill"></i>Servicios Gas</a></li>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/comercializadoras")" href="tarifas/comercializadoras"><i class="bi bi-building"></i>Comercializadoras</a></li>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/operadoras")" href="tarifas/operadoras"><i class="bi bi-broadcast"></i>Operadoras</a></li>
-                                    <li><a class="nav-link @ClaseRuta("tarifas/empresas-alarmas")" href="tarifas/empresas-alarmas"><i class="bi bi-shield-fill-check"></i>Empresas Alarmas</a></li>
-                                </ul>
-                            </details>
-                        </li>
-                    }
+    </div>
+
+    @if (cargado && AuthService.EstaAutenticado)
+    {
+        <div class="sb-scroll">
+            <EnerfoneCRM.Components.EmpresaSelector />
+            <ul class="sb-nav">
+                <li>
+                    <a class="sb-item @ClaseRuta("home")" href="home" aria-current="@(EsRuta("home") ? "page" : null)">
+                        <span class="sb-chip tone-blue"><LucideIcon Name="house" /></span>
+                        <span class="sb-label">Inicio</span>
+                        <LucideIcon Name="arrow-right" Class="sb-arrow" />
+                    </a>
+                </li>
+                @if (AuthService.PuedeVerContratos)
+                {
                     <li>
-                        <details class="crm-nav-group" open="@(grupoPrincipalAbierto == "gestiones")">
-                            <summary @onclick='() => AlternarGrupoPrincipal("gestiones")' @onclick:preventDefault="true"><i class="bi bi-briefcase"></i>Gestiones</summary>
-                            <ul>
-                                @if (AuthService.PuedeVerLiquidaciones)
+                        <details class="sb-group" open="@(grupoPrincipalAbierto == "contrataciones")">
+                            <summary class="sb-item" @onclick='() => AlternarGrupoPrincipal("contrataciones")' @onclick:preventDefault="true">
+                                <span class="sb-chip tone-teal"><LucideIcon Name="files" /></span>
+                                <span class="sb-label">Contrataciones</span>
+                                <LucideIcon Name="chevron-right" Class="sb-chevron" />
+                            </summary>
+                            <ul class="sb-sub">
+                                <li><a class="@ClaseRuta("nuevo-contrato")" href="nuevo-contrato">Nuevo contrato</a></li>
+                                @if (!AuthService.EsProveedor && AuthService.PuedeVerClientes)
                                 {
-                                    <li><a class="nav-link @ClaseRuta("liquidaciones")" href="liquidaciones"><i class="bi bi-cash-coin"></i>Liquidaciones</a></li>
+                                    <li><a class="@ClaseRuta("clientes")" href="clientes">Clientes</a></li>
                                 }
-                                @if (AuthService.PuedeVerOfertas)
+                                <li><a class="@ClaseRuta("contratos", true)" href="@RutaContratos">Contratos</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                }
+                @if (AuthService.PuedeVerTarifas)
+                {
+                    <li>
+                        <details class="sb-group" open="@(grupoPrincipalAbierto == "tarifas")">
+                            <summary class="sb-item" @onclick='() => AlternarGrupoPrincipal("tarifas")' @onclick:preventDefault="true">
+                                <span class="sb-chip tone-purple"><LucideIcon Name="tag" /></span>
+                                <span class="sb-label">Tarifas</span>
+                                <LucideIcon Name="chevron-right" Class="sb-chevron" />
+                            </summary>
+                            <ul class="sb-sub">
+                                <li><a class="@ClaseRuta("tarifas/luz")" href="tarifas/luz">Luz</a></li>
+                                <li><a class="@ClaseRuta("tarifas/gas")" href="tarifas/gas">Gas</a></li>
+                                <li><a class="@ClaseRuta("tarifas/telefonia")" href="tarifas/telefonia">Telefonía</a></li>
+                                <li><a class="@ClaseRuta("tarifas/alarmas")" href="tarifas/alarmas">Alarmas</a></li>
+                                <li><a class="@ClaseRuta("tarifas/servicios")" href="tarifas/servicios">Servicios Luz</a></li>
+                                <li><a class="@ClaseRuta("tarifas/servicios-gas")" href="tarifas/servicios-gas">Servicios Gas</a></li>
+                                <li><a class="@ClaseRuta("tarifas/comercializadoras")" href="tarifas/comercializadoras">Comercializadoras</a></li>
+                                <li><a class="@ClaseRuta("tarifas/operadoras")" href="tarifas/operadoras">Operadoras</a></li>
+                                <li><a class="@ClaseRuta("tarifas/empresas-alarmas")" href="tarifas/empresas-alarmas">Empresas Alarmas</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                }
+                <li>
+                    <details class="sb-group" open="@(grupoPrincipalAbierto == "gestiones")">
+                        <summary class="sb-item" @onclick='() => AlternarGrupoPrincipal("gestiones")' @onclick:preventDefault="true">
+                            <span class="sb-chip tone-amber"><LucideIcon Name="briefcase-business" /></span>
+                            <span class="sb-label">Gestiones</span>
+                            @if (PuedeVerRenovaciones && notificacionRenovaciones?.Pendientes > 0 && grupoPrincipalAbierto != "gestiones")
+                            {
+                                <span class="sb-count" title="Renovaciones pendientes">@notificacionRenovaciones.Pendientes</span>
+                            }
+                            <LucideIcon Name="chevron-right" Class="sb-chevron" />
+                        </summary>
+                        <ul class="sb-sub">
+                            @if (AuthService.PuedeVerLiquidaciones)
+                            {
+                                <li><a class="@ClaseRuta("liquidaciones")" href="liquidaciones">Liquidaciones</a></li>
+                            }
+                            @if (AuthService.PuedeVerOfertas)
+                            {
+                                <li><a class="@ClaseRuta("ofertas")" href="ofertas">Ofertas</a></li>
+                            }
+                            <li><a class="@ClaseRuta("noticias")" href="noticias">Noticias</a></li>
+                            @if (PuedeVerRenovaciones)
+                            {
+                                <li>
+                                    <a class="@ClaseRuta("renovaciones")" href="renovaciones">Renovaciones
+                                        @if (notificacionRenovaciones?.Pendientes > 0)
+                                        {
+                                            <span class="sb-count" title="@(notificacionRenovaciones.Vencidos) vencidas">@notificacionRenovaciones.Pendientes</span>
+                                        }
+                                    </a>
+                                </li>
+                            }
+                            <li><a class="@ClaseRuta("repositorio")" href="repositorio">Repositorio</a></li>
+                            @if (AuthService.PuedeVerSips)
+                            {
+                                <li><a class="@ClaseRuta("sips")" href="sips">SIPS</a></li>
+                            }
+                        </ul>
+                    </details>
+                </li>
+                @if (AuthService.EsAdministrador || AuthService.EsBackoffice)
+                {
+                    <li>
+                        <details class="sb-group" open="@(grupoPrincipalAbierto == "ajustes")">
+                            <summary class="sb-item" @onclick='() => AlternarGrupoPrincipal("ajustes")' @onclick:preventDefault="true">
+                                <span class="sb-chip tone-red"><LucideIcon Name="sliders-horizontal" /></span>
+                                <span class="sb-label">Ajustes</span>
+                                <LucideIcon Name="chevron-right" Class="sb-chevron" />
+                            </summary>
+                            <ul class="sb-sub">
+                                @if (AuthService.EsSuperAdmin)
                                 {
-                                    <li><a class="nav-link @ClaseRuta("ofertas")" href="ofertas"><i class="bi bi-tag"></i>Ofertas</a></li>
+                                    <li><a class="@ClaseRuta("usuarios")" href="usuarios">Gestión Usuarios</a></li>
+                                    <li><a class="@ClaseRuta("empresas")" href="empresas">Gestión Empresas</a></li>
+                                    <li><a class="@ClaseRuta("ajustes/ia")" href="ajustes/ia">Inteligencia artificial</a></li>
                                 }
-                                <li><a class="nav-link @ClaseRuta("noticias")" href="noticias"><i class="bi bi-megaphone"></i>Noticias</a></li>
-                                @if (PuedeVerRenovaciones)
+                                @if (AuthService.EsAdministrador && !AuthService.EsSuperAdmin)
                                 {
-                                    <li><a class="nav-link @ClaseRuta("renovaciones")" href="renovaciones"><i class="bi bi-arrow-repeat"></i>Renovaciones @if (notificacionRenovaciones?.Pendientes > 0) { <span class="badge bg-primary ms-auto">@notificacionRenovaciones.Pendientes</span> }</a></li>
+                                    <li><button type="button" @onclick="() => mostrarModalSolicitudUsuario = true">Solicitar usuario</button></li>
                                 }
-                                <li><a class="nav-link @ClaseRuta("repositorio")" href="repositorio"><i class="bi bi-folder-fill"></i>Repositorio</a></li>
-                                @if (AuthService.PuedeVerSips)
+                                <li><a class="@ClaseRuta("tareas")" href="tareas">Tareas</a></li>
+                                <li><a class="@ClaseRuta("inicio-rapido")" href="inicio-rapido">Inicio Rápido</a></li>
+                                @if (AuthService.EsSuperAdmin || AuthService.EsAdministrador)
                                 {
-                                    <li><a class="nav-link @ClaseRuta("sips")" href="sips"><i class="bi bi-credit-card"></i>SIPS</a></li>
+                                    <li><a class="@ClaseRuta("configuracion-empresa")" href="configuracion-empresa">Datos de Empresa</a></li>
                                 }
                             </ul>
                         </details>
                     </li>
-                    @if (AuthService.EsAdministrador || AuthService.EsBackoffice)
-                    {
-                        <li>
-                            <details class="crm-nav-group" open="@(grupoPrincipalAbierto == "ajustes")">
-                                <summary @onclick='() => AlternarGrupoPrincipal("ajustes")' @onclick:preventDefault="true"><i class="bi bi-sliders"></i>Ajustes</summary>
-                                <ul>
-                                    @if (AuthService.EsSuperAdmin)
-                                    {
-                                        <li><a class="nav-link @ClaseRuta("usuarios")" href="usuarios"><i class="bi bi-people-fill"></i>Gestión Usuarios</a></li>
-                                        <li><a class="nav-link @ClaseRuta("empresas")" href="empresas"><i class="bi bi-buildings"></i>Gestión Empresas</a></li>
-                                        <li><a class="nav-link @ClaseRuta("ajustes/ia")" href="ajustes/ia"><i class="bi bi-stars"></i>Inteligencia artificial</a></li>
-                                    }
-                                    @if (AuthService.EsAdministrador && !AuthService.EsSuperAdmin)
-                                    {
-                                        <li><button type="button" class="nav-link w-100 text-start bg-transparent border-0" @onclick="() => mostrarModalSolicitudUsuario = true"><i class="bi bi-person-plus"></i>Solicitar usuario</button></li>
-                                    }
-                                    <li><a class="nav-link @ClaseRuta("tareas")" href="tareas"><i class="bi bi-list-check"></i>Tareas</a></li>
-                                    <li><a class="nav-link @ClaseRuta("inicio-rapido")" href="inicio-rapido"><i class="bi bi-lightning-charge-fill"></i>Inicio Rápido</a></li>
-                                    @if (AuthService.EsSuperAdmin || AuthService.EsAdministrador)
-                                    {
-                                        <li><a class="nav-link @ClaseRuta("configuracion-empresa")" href="configuracion-empresa"><i class="bi bi-building"></i>Datos de Empresa</a></li>
-                                    }
-                                </ul>
-                            </details>
-                        </li>
-                        <li><a class="nav-link" href="https://factiox.es" target="_blank" rel="noopener noreferrer"><img src="/Logo_Factiox_FIN2.png" alt="Factiox" class="crm-factiox-logo" /></a></li>
-                    }
-                    else
-                    {
-                        <li><a class="nav-link @ClaseRuta("tareas")" href="tareas"><i class="bi bi-list-check"></i>Tareas</a></li>
-                    }
-                </ul>
-                <div class="crm-sidebar-footer">
-                    @if ((AuthService.EsAdministrador || AuthService.EsBackoffice) && formularioOptimeHabilitado)
-                    {
-                        <a href="optime" class="btn-sidebar-tool"><i class="bi bi-calendar-event"></i>Optime</a>
-                    }
-                    @if (AuthService.PuedeVerContratos)
-                    {
-                        <button @onclick="MostrarAvisosModificaciones" class="btn-sidebar-tool" title="Notificaciones de modificaciones">
-                            <i class="bi bi-bell-fill"></i><span>Notificaciones</span>
-                            @if (hayModificacionesNoVistas || notificacionRenovaciones?.NoLeida == true) { <span class="badge bg-danger ms-auto">!</span> }
-                        </button>
-                    }
-                    @if (AuthService.PuedeVerIncidencias)
-                    {
-                        <a href="incidencias" class="btn-sidebar-tool"><i class="bi bi-exclamation-triangle-fill"></i>Incidencias</a>
-                    }
-                    <div class="dropdown dropend crm-user-menu">
-                        <button class="btn-sidebar-user dropdown-toggle" type="button" id="userMenuSidebar" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-person-circle"></i>
-                            <span class="crm-user-label"><strong>@AuthService.UsuarioActual?.NombreUsuario</strong><small>@AuthService.UsuarioActual?.Rol</small></span>
-                        </button>
-                        <ul class="dropdown-menu" aria-labelledby="userMenuSidebar">
-                            <li><a class="dropdown-item" href="/mi-perfil"><i class="bi bi-person-circle"></i>Mi Perfil</a></li>
-                            <li><a class="dropdown-item" href="/cambiar-password"><i class="bi bi-key"></i>Cambiar Contraseña</a></li>
-                        </ul>
-                    </div>
-                    <button class="btn-sidebar-tool" @onclick="Logout"><i class="bi bi-box-arrow-right"></i>Salir</button>
-                </div>
-            }
+                }
+                else
+                {
+                    <li>
+                        <a class="sb-item @ClaseRuta("tareas")" href="tareas">
+                            <span class="sb-chip tone-red"><LucideIcon Name="list-checks" /></span>
+                            <span class="sb-label">Tareas</span>
+                            <LucideIcon Name="chevron-right" Class="sb-chevron" />
+                        </a>
+                    </li>
+                }
+            </ul>
+
+            <p class="sb-caption" id="sb-herramientas">Herramientas</p>
+            <div class="sb-tools" role="group" aria-labelledby="sb-herramientas">
+                @if ((AuthService.EsAdministrador || AuthService.EsBackoffice) && formularioOptimeHabilitado)
+                {
+                    <a href="optime" class="sb-tool tone-blue @ClaseRuta("optime")">
+                        <LucideIcon Name="store" />
+                        <span>Optime</span>
+                    </a>
+                }
+                @if (AuthService.PuedeVerContratos)
+                {
+                    <button type="button" @onclick="MostrarAvisosModificaciones" class="sb-tool tone-purple" title="Notificaciones de modificaciones">
+                        <LucideIcon Name="bell" />
+                        <span>Notificaciones</span>
+                        @if (contadorNoVistos > 0)
+                        {
+                            <span class="sb-badge" aria-label="@contadorNoVistos avisos sin ver">@(contadorNoVistos > 99 ? "99+" : contadorNoVistos.ToString())</span>
+                        }
+                        else if (notificacionRenovaciones?.NoLeida == true)
+                        {
+                            <span class="sb-badge" aria-label="Renovaciones nuevas">!</span>
+                        }
+                    </button>
+                }
+                @if (AuthService.PuedeVerIncidencias)
+                {
+                    <a href="incidencias" class="sb-tool tone-orange @ClaseRuta("incidencias")">
+                        <LucideIcon Name="message-square-warning" />
+                        <span>Incidencias</span>
+                    </a>
+                }
+                @if (AuthService.EsAdministrador || AuthService.EsBackoffice)
+                {
+                    <a href="https://factiox.es" target="_blank" rel="noopener noreferrer" class="sb-tool tone-red">
+                        <LucideIcon Name="square-arrow-out-up-right" />
+                        <span>FactioX</span>
+                    </a>
+                }
+            </div>
         </div>
+
+        <div class="sb-bottom">
+            <button type="button" class="sb-volti" data-voltia-action="volti" aria-label="Abrir Volti, asistente virtual">
+                <span class="sb-volti-ico"><LucideIcon Name="bot" /></span>
+                <span class="sb-volti-text"><strong>Volti</strong><small>Asistente virtual</small></span>
+                <LucideIcon Name="arrow-up-right" Class="sb-volti-arrow" />
+            </button>
+            <div class="sb-user">
+                <span class="sb-avatar" aria-hidden="true">@Iniciales</span>
+                <span class="sb-user-text"><strong>@AuthService.UsuarioActual?.NombreUsuario</strong><small>@SubtituloUsuario</small></span>
+                <button type="button" class="sb-logout" @onclick="Logout" title="Salir" aria-label="Salir">
+                    <LucideIcon Name="log-out" />
+                </button>
+            </div>
+        </div>
+    }
+</aside>
+<button type="button" class="sb-overlay" data-voltia-action="cerrar-menu" aria-label="Cerrar el menú" tabindex="-1"></button>
+
+<header class="app-header">
+    <button type="button" class="hd-btn hd-toggle" data-voltia-action="alternar-menu" aria-label="Mostrar u ocultar el menú lateral" aria-controls="app-sidebar">
+        <LucideIcon Name="panel-left" />
+    </button>
+    <a href="home" class="hd-logo" aria-label="Voltia Solutions · Inicio">
+        <img src="voltia-logo.png?v=1" alt="Voltia Solutions" width="104" height="47" />
+    </a>
+    <span class="hd-sep hd-sep-search" aria-hidden="true"></span>
+    @if (cargado && AuthService.EstaAutenticado)
+    {
+        <BuscadorGlobal Secciones="SeccionesBusqueda" />
+    }
+    <div class="hd-actions">
+        <button type="button" class="hd-btn hd-theme" data-voltia-action="alternar-tema" aria-label="Cambiar entre tema claro y oscuro" title="Cambiar tema">
+            <LucideIcon Name="moon" Class="hd-theme-moon" />
+            <LucideIcon Name="sun" Class="hd-theme-sun" />
+        </button>
+        @if (cargado && AuthService.EstaAutenticado)
+        {
+            @if (AuthService.PuedeVerContratos)
+            {
+                <button type="button" class="hd-btn hd-bell" @onclick="MostrarAvisosModificaciones" aria-label="@(HayAvisos ? "Notificaciones, hay avisos sin ver" : "Notificaciones")" title="Notificaciones">
+                    <LucideIcon Name="bell" />
+                    @if (HayAvisos)
+                    {
+                        <span class="hd-dot" aria-hidden="true"></span>
+                    }
+                </button>
+            }
+            <span class="hd-sep" aria-hidden="true"></span>
+            <div class="dropdown hd-user">
+                <button class="hd-user-btn" type="button" id="menu-usuario-cabecera" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="sb-avatar" aria-hidden="true">@Iniciales</span>
+                    <span class="hd-user-text"><strong>@AuthService.UsuarioActual?.NombreUsuario</strong><small>@SubtituloUsuario</small></span>
+                    <LucideIcon Name="chevron-down" Class="hd-user-chevron" />
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="menu-usuario-cabecera">
+                    <li><a class="dropdown-item" href="/mi-perfil"><LucideIcon Name="circle-user" /> Mi perfil</a></li>
+                    <li><a class="dropdown-item" href="/cambiar-password"><LucideIcon Name="key-round" /> Cambiar contraseña</a></li>
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><button type="button" class="dropdown-item" @onclick="Logout"><LucideIcon Name="log-out" /> Salir</button></li>
+                </ul>
+            </div>
+        }
     </div>
-</nav>
+</header>
 
 @if (mostrarModalSolicitudUsuario)
 {
     <ModalSolicitarUsuario OnCerrar="() => mostrarModalSolicitudUsuario = false" />
 }
 
-<nav class="navbar navbar-expand-lg navbar-dark shadow-sm sticky-top d-none" style="background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 50%, #1a1a1a 100%); min-height: 80px; border-bottom: 2px solid rgba(255, 255, 255, 0.1); z-index: 1030;">
-    <div class="container-fluid px-4">
-        <a class="navbar-brand d-flex align-items-center" href="home">
-            @if (cargado && AuthService.EstaAutenticado)
-            {
-                <img src="@LogoMenuUrl" alt="@(AuthService.EsSuperAdmin ? "Logo Voltia Solutions" : "Logo de la empresa")" class="crm-company-logo" style="filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));" />
-            }
-        </a>
-        
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-
-        <div class="collapse navbar-collapse align-items-center" id="navbarMain">
-            @if (cargado && AuthService.EstaAutenticado)
-            {
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-4 align-items-lg-center align-items-start">
-                    <li class="nav-item">
-                        <a class="nav-link text-white px-3 py-2 rounded transition d-flex align-items-center" href="home" style="transition: all 0.3s ease;" title="Inicio">
-                            <i class="bi bi-house-heart-fill" style="font-size: 2rem; vertical-align: middle; color: #4FC3F7;"></i>
-                        </a>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle text-white px-3 py-2 rounded transition" href="#" id="navbarDropdownContratos" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="transition: all 0.3s ease;">
-                            <i class="bi bi-folder2-open me-2" style="font-size: 1.4rem; vertical-align: middle; color: #FFA726;"></i>Contrataciones
-                        </a>
-                        <ul class="dropdown-menu" aria-labelledby="navbarDropdownContratos">
-                            @if (AuthService.PuedeVerContratos)
-                            {
-                                <li><a class="dropdown-item" href="nuevo-contrato"><i class="bi bi-file-earmark-plus me-2" style="color: #4CAF50;"></i>Nuevo Contrato</a></li>
-                                <li><hr class="dropdown-divider" style="border-color: rgba(255, 255, 255, 0.1);"></li>
-                            }
-                            @if (!AuthService.EsProveedor && AuthService.PuedeVerClientes)
-                            {
-                                <li><a class="dropdown-item" href="clientes"><i class="bi bi-person-vcard-fill me-2" style="color: #66BB6A;"></i>Clientes</a></li>
-                            }
-                            @if (AuthService.PuedeVerContratos)
-                            {
-                                <li class="dropdown-submenu">
-                                    <a class="dropdown-item dropdown-toggle" href="javascript:void(0);" id="navbarSubmenuContratos" role="button" aria-expanded="false">
-                                        <i class="bi bi-file-earmark-text me-2" style="color: #4FC3F7;"></i>Contratos
-                                    </a>
-                                    <ul class="dropdown-menu" aria-labelledby="navbarSubmenuContratos">
-                                        @if (!AuthService.EsProveedor || AuthService.EsProveedorEnergia)
-                                        {
-                                            <li><a class="dropdown-item" href="contratos/energia"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Energía</a></li>
-                                        }
-                                        @if (!AuthService.EsProveedor || AuthService.EsProveedorTelefonia)
-                                        {
-                                            <li><a class="dropdown-item" href="contratos/telefonia"><i class="bi bi-telephone-fill text-primary me-2"></i>Telefonía</a></li>
-                                        }
-                                        @if (!AuthService.EsProveedor || AuthService.EsProveedorAlarmas)
-                                        {
-                                            <li><a class="dropdown-item" href="contratos/alarmas"><i class="bi bi-shield-check text-danger me-2"></i>Alarmas</a></li>
-                                        }
-                                    </ul>
-                                </li>
-                            }
-                            @if (AuthService.PuedeVerTarifas)
-                            {
-                                <li class="dropdown-submenu">
-                                    <a class="dropdown-item dropdown-toggle" href="javascript:void(0);" id="navbarSubmenuTarifas" role="button" aria-expanded="false">
-                                        <i class="bi bi-receipt-cutoff me-2" style="color: #AB47BC;"></i>Tarifas
-                                    </a>
-                                    <ul class="dropdown-menu" aria-labelledby="navbarSubmenuTarifas">
-                                        <li><a class="dropdown-item" href="tarifas/luz"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Luz</a></li>
-                                        <li><a class="dropdown-item" href="tarifas/gas"><i class="bi bi-fire text-info me-2"></i>Gas</a></li>
-                                        <li><a class="dropdown-item" href="tarifas/telefonia"><i class="bi bi-telephone-fill text-primary me-2"></i>Telefonía</a></li>
-                                        <li><a class="dropdown-item" href="tarifas/alarmas"><i class="bi bi-shield-check text-danger me-2"></i>Alarmas</a></li>
-                                        <li><hr class="dropdown-divider" style="border-color: rgba(255, 255, 255, 0.1);"></li>
-                                        <li><a class="dropdown-item" href="tarifas/servicios"><i class="bi bi-gear-fill text-success me-2"></i>Servicios Luz</a></li>
-                                        <li><a class="dropdown-item" href="tarifas/servicios-gas"><i class="bi bi-gear-fill text-info me-2"></i>Servicios Gas</a></li>
-                                        <li><a class="dropdown-item" href="tarifas/comercializadoras"><i class="bi bi-building text-warning me-2"></i>Comercializadoras</a></li>
-                                        <li><a class="dropdown-item" href="tarifas/operadoras"><i class="bi bi-broadcast text-primary me-2"></i>Operadoras</a></li>
-                                        <li><a class="dropdown-item" href="tarifas/empresas-alarmas"><i class="bi bi-shield-fill-check text-danger me-2"></i>Empresas Alarmas</a></li>
-                                    </ul>
-                                </li>
-                            }
-                        </ul>
-                    </li>
-                    
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle text-white px-3 py-2 rounded transition" href="#" id="navbarDropdownGestiones" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="transition: all 0.3s ease;">
-                            <i class="bi bi-briefcase me-2" style="font-size: 1.4rem; vertical-align: middle; color: #66BB6A;"></i>Gestiones
-                        </a>
-                        <ul class="dropdown-menu" aria-labelledby="navbarDropdownGestiones">
-                            @if (AuthService.PuedeVerLiquidaciones)
-                            {
-                                <li><a class="dropdown-item" href="liquidaciones"><i class="bi bi-cash-coin me-2" style="color: #4CAF50;"></i>Liquidaciones</a></li>
-                            }
-                            @if (AuthService.PuedeVerOfertas)
-                            {
-                                <li><a class="dropdown-item" href="ofertas"><i class="bi bi-tag me-2" style="color: #FF9800;"></i>Ofertas</a></li>
-                            }
-                            <li><a class="dropdown-item" href="noticias"><i class="bi bi-megaphone me-2" style="color: #03A9F4;"></i>Noticias</a></li>
-                            @if (PuedeVerRenovaciones)
-                            {
-                                <li><a class="dropdown-item" href="renovaciones"><i class="bi bi-arrow-repeat me-2" style="color: #2196F3;"></i>Renovaciones @if (notificacionRenovaciones?.Pendientes > 0) { <span class="badge bg-primary">@notificacionRenovaciones.Pendientes</span> }</a></li>
-                            }
-                            <li><a class="dropdown-item" href="repositorio"><i class="bi bi-folder-fill me-2" style="color: #EF5350;"></i>Repositorio</a></li>
-                            @if (AuthService.PuedeVerSips)
-                            {
-                                <li><a class="dropdown-item" href="sips"><i class="bi bi-credit-card me-2" style="color: #9C27B0;"></i>SIPS</a></li>
-                            }
-                        </ul>
-                    </li>
-
-                    @if (AuthService.EsAdministrador || AuthService.EsBackoffice)
-                    {
-                        <li class="nav-item">
-                            <a class="nav-link px-3 py-2 rounded transition" href="https://factiox.es" target="_blank" style="transition: all 0.3s ease;">
-                                <img src="/Logo_Factiox_FIN2.png" alt="Factiox" style="height: 80px; vertical-align: middle;" />
-                            </a>
-                        </li>
-                    }
-                    
-                    @if (AuthService.EsAdministrador || AuthService.EsBackoffice)
-                    {
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle text-white px-3 py-2 rounded transition" href="#" id="navbarDropdownConfiguracion" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="transition: all 0.3s ease;" title="Configuración">
-                                <i class="bi bi-sliders" style="font-size: 1.4rem; vertical-align: middle; color: #BDBDBD;"></i>
-                            </a>
-                            <ul class="dropdown-menu" aria-labelledby="navbarDropdownConfiguracion">
-                                <li class="dropdown-submenu">
-                                    <a class="dropdown-item dropdown-toggle" href="javascript:void(0);" id="navbarDropdownUsuarios" role="button" aria-expanded="false">
-                                        <i class="bi bi-person-badge-fill me-2" style="color: #42A5F5;"></i>Usuarios
-                                    </a>
-                                    <ul class="dropdown-menu" aria-labelledby="navbarDropdownUsuarios">
-                                        @if (AuthService.EsSuperAdmin)
-                                        {
-                                            <li><a class="dropdown-item" href="usuarios"><i class="bi bi-people-fill text-primary me-2"></i>Gestión Usuarios</a></li>
-                                            <li><a class="dropdown-item" href="empresas"><i class="bi bi-buildings me-2"></i>Gestión Empresas</a></li>
-                                            <li><a class="dropdown-item" href="ajustes/ia"><i class="bi bi-stars me-2"></i>Inteligencia artificial</a></li>
-                                        }
-                                        <li><a class="dropdown-item" href="tareas"><i class="bi bi-list-check text-success me-2"></i>Tareas</a></li>
-                                    </ul>
-                                </li>
-                                <li><a class="dropdown-item" href="inicio-rapido"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Inicio Rápido</a></li>
-                                @if (AuthService.EsSuperAdmin || AuthService.EsAdministrador)
-                                {
-                                    <li><a class="dropdown-item" href="configuracion-empresa"><i class="bi bi-building me-2"></i>Datos de Empresa</a></li>
-                                }
-                                @* <li><a class="dropdown-item" href="configuracion-comisiones"><i class="bi bi-percent me-2 text-success"></i>Configuración de Comisiones</a></li> *@
-                            </ul>
-                        </li>
-                    }
-                    else
-                    {
-                        <li class="nav-item">
-                            <a class="nav-link text-white px-3 py-2 rounded transition" href="tareas" style="transition: all 0.3s ease;">
-                                <i class="bi bi-list-check me-2" style="font-size: 1.4rem; vertical-align: middle; color: #66BB6A;"></i>Tareas
-                            </a>
-                        </li>
-                    }
-                </ul>
-
-                <div class="d-flex align-items-center text-white">
-                    @if ((AuthService.EsAdministrador || AuthService.EsBackoffice) && formularioOptimeHabilitado)
-                    {
-                        <a href="optime" class="me-3 btn-optime" style="display: flex; align-items: center; justify-content: center; gap: 6px; height: 50px; padding: 0 14px; border: 2px solid #4FC3F7; border-radius: 8px; background: transparent; color: #fff; text-decoration: none; transition: all 0.3s ease;" title="Optime">
-                            <i class="bi bi-calendar-event" style="font-size: 1.1rem; color: #4FC3F7;"></i>
-                            <span style="font-weight: 500;">Optime</span>
-                        </a>
-                    }
-                    @if (AuthService.PuedeVerContratos)
-                    {
-                        <button @onclick="MostrarAvisosModificaciones" class="me-3 btn-avisos-contratos" style="display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 150px; height: 50px; border: 2px solid #9E9E9E; border-radius: 8px; background: transparent; color: white; text-decoration: none; transition: all 0.3s ease; position: relative; cursor: pointer; padding: 0 12px;" title="Notificaciones de modificaciones">
-                            <i class="bi bi-bell-fill" style="font-size: 1rem; color: #FFD54F;"></i>
-                            <span>Notificaciones</span>
-                            @if (hayModificacionesNoVistas || notificacionRenovaciones?.NoLeida == true)
-                            {
-                                <span class="badge bg-danger" style="position: absolute; top: -5px; right: -5px; font-size: 0.6rem; padding: 3px 5px;">!</span>
-                            }
-                        </button>
-                    }
-                    @if (AuthService.PuedeVerIncidencias)
-                    {
-                        <a href="incidencias" class="me-3 btn-incidencia" style="display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 2px solid #ffc107; border-radius: 8px; background: transparent; text-decoration: none; transition: all 0.3s ease;" title="Gestión de Incidencias">
-                            <i class="bi bi-exclamation-triangle-fill" style="font-size: 1.1rem; color: #ffc107; margin: 0; padding: 0; line-height: 1;"></i>
-                        </a>
-                    }
-                    
-                    <!-- Menú de usuario con dropdown -->
-                    <div class="dropdown me-3">
-                        <button class="btn btn-link text-white text-decoration-none d-flex align-items-center" 
-                                type="button" 
-                                id="userMenuDropdown" 
-                                data-bs-toggle="dropdown" 
-                                aria-expanded="false"
-                                style="padding: 8px 16px; background: rgba(255, 255, 255, 0.1); border-radius: 8px; backdrop-filter: blur(10px); border: none;">
-                            <i class="bi bi-person-circle me-2" style="font-size: 1.2rem;"></i>
-                            <div class="d-none d-md-block">
-                                <div style="font-size: 0.9rem; font-weight: 500; text-align: left;">@AuthService.UsuarioActual?.NombreUsuario</div>
-                                <div style="font-size: 0.75rem; opacity: 0.8; text-align: left;">@AuthService.UsuarioActual?.Rol</div>
-                            </div>
-                            <i class="bi bi-chevron-down ms-2" style="font-size: 0.8rem;"></i>
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenuDropdown">
-                            <li>
-                                <a class="dropdown-item" href="/mi-perfil">
-                                    <i class="bi bi-person-circle me-2"></i>Mi Perfil
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item" href="/cambiar-password">
-                                    <i class="bi bi-key me-2"></i>Cambiar Contraseña
-                                </a>
-                            </li>
-                        </ul>
-                    </div>
-                    
-                    <!-- Botón cerrar sesión separado -->
-                    <button class="btn btn-link text-white text-decoration-none" 
-                            @onclick="Logout"
-                            style="padding: 8px 12px; background: rgba(220, 53, 69, 0.2); border-radius: 8px; border: 1px solid rgba(220, 53, 69, 0.5);">
-                        <i class="bi bi-box-arrow-right me-1"></i>
-                        <span class="d-none d-md-inline">Salir</span>
-                    </button>
-                </div>
-            }
-        </div>
-    </div>
-</nav>
-
-<!-- Modal de Avisos de Modificaciones -->
 @if (mostrarModalAvisos)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="titulo-avisos">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header" style="background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%); color: white;">
-                    <h5 class="modal-title">
-                        <i class="bi bi-bell-fill text-warning me-2"></i>
-                        Notificaciones de contratos
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" @onclick="CerrarModalAvisos"></button>
+            <div class="modal-content avisos-modal">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="titulo-avisos">Notificaciones de contratos</h5>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CerrarModalAvisos"></button>
                 </div>
                 <div class="modal-body">
                     @if (!string.IsNullOrEmpty(errorRenovaciones))
@@ -410,11 +291,13 @@
                     }
                     @if (PuedeVerRenovaciones && notificacionRenovaciones is { Pendientes: > 0 } avisoRenovaciones)
                     {
-                        <button type="button" class="list-group-item list-group-item-action mb-3 border rounded p-3 w-100 text-start" @onclick="AbrirRenovacionesAsync">
-                            <strong>Renovaciones @(avisoRenovaciones.NoLeida ? "· Nueva" : "")</strong><br />
-                            @(AuthService.EsUsuario ? "Tienes" : "Hay") @avisoRenovaciones.Pendientes contratos pendientes de renovar (@avisoRenovaciones.Vencidos vencidos)
-                            @if (avisoRenovaciones.Nuevos > 0) { <span> · +@avisoRenovaciones.Nuevos nuevos desde ayer</span> }
-                        </button>
+                        <div class="avisos-renovaciones">
+                            <div>
+                                <strong>Renovaciones @(avisoRenovaciones.NoLeida ? "· Nueva" : "")</strong>
+                                <span>@(AuthService.EsUsuario ? "Tienes" : "Hay") @avisoRenovaciones.Pendientes por renovar · @avisoRenovaciones.Vencidos @(avisoRenovaciones.Vencidos == 1 ? "vencida" : "vencidas")@if (avisoRenovaciones.Nuevos > 0) { <text> · +@avisoRenovaciones.Nuevos nuevos desde ayer</text> }</span>
+                            </div>
+                            <button type="button" class="btn btn-link" @onclick="AbrirRenovacionesAsync">Ver renovaciones</button>
+                        </div>
                     }
                     @if (!string.IsNullOrWhiteSpace(errorAvisos))
                     {
@@ -423,7 +306,7 @@
                     @if (cargandoModificaciones)
                     {
                         <div class="text-center py-5">
-                            <div class="spinner-border text-primary" role="status">
+                            <div class="spinner-border" role="status">
                                 <span class="visually-hidden">Cargando...</span>
                             </div>
                             <p class="mt-3 text-muted">Cargando modificaciones...</p>
@@ -431,8 +314,7 @@
                     }
                     else if (!contratosModificados.Any())
                     {
-                        <div class="alert alert-info">
-                            <i class="bi bi-info-circle me-2"></i>
+                        <div class="alert alert-info mb-0">
                             No hay contratos modificados recientemente
                         </div>
                     }
@@ -440,174 +322,80 @@
                     {
                         var gruposAvisos = ObtenerGruposContratosModificados().ToList();
                         var grupoAvisosActivo = gruposAvisos.First(grupo => grupo.Tipo == tipoAvisoSeleccionado);
-                        <div class="nav nav-tabs mb-3" role="tablist" aria-label="Tipo de contrato modificado">
+                        <div class="avisos-tabs" role="tablist" aria-label="Tipo de contrato modificado">
                             @foreach (var grupo in gruposAvisos)
                             {
                                 var seleccionado = grupo.Tipo == tipoAvisoSeleccionado;
-                                <button type="button" class="nav-link @(seleccionado ? "active" : string.Empty)" role="tab" aria-controls="@($"avisos-panel-{grupo.Tipo}")" aria-selected="@seleccionado" @onclick="() => tipoAvisoSeleccionado = grupo.Tipo">
-                                    <i class="bi bi-@grupo.Icono text-@grupo.Color me-1" aria-hidden="true"></i>
-                                    @grupo.Nombre <span class="badge bg-secondary ms-1">@grupo.Contratos.Count</span>
+                                <button type="button" class="avisos-tab @(seleccionado ? "active" : string.Empty)" role="tab" aria-controls="@($"avisos-panel-{grupo.Tipo}")" aria-selected="@seleccionado" @onclick="() => tipoAvisoSeleccionado = grupo.Tipo">
+                                    <LucideIcon Name="@grupo.Icono" /> @grupo.Nombre @grupo.Contratos.Count
                                 </button>
                             }
                         </div>
                         <div id="@($"avisos-panel-{grupoAvisosActivo.Tipo}")" role="tabpanel" aria-label="@grupoAvisosActivo.Nombre">
-                            <div class="d-flex justify-content-end mb-3">
-                                <button type="button" class="btn btn-outline-primary btn-sm" disabled="@marcandoTodosAvisos" @onclick="async () => await MarcarTipoComoVistoAsync(grupoAvisosActivo.Tipo)">
+                            <div class="avisos-acciones">
+                                <button type="button" class="btn btn-link btn-sm" disabled="@marcandoTodosAvisos" @onclick="async () => await MarcarTipoComoVistoAsync(grupoAvisosActivo.Tipo)">
                                     @if (marcandoTodosAvisos)
                                     {
                                         <span class="spinner-border spinner-border-sm me-1" role="status"></span><span>Marcando...</span>
                                     }
                                     else
                                     {
-                                        <i class="bi bi-check2-all me-1"></i><span>Marcar todos como vistos</span>
+                                        <span>Marcar todos como vistos</span>
                                     }
                                 </button>
                             </div>
                             @if (!grupoAvisosActivo.Contratos.Any())
                             {
                                 <div class="alert alert-info mb-0">
-                                    <i class="bi bi-info-circle me-2"></i>No hay contratos modificados de @grupoAvisosActivo.Nombre.ToLowerInvariant().
+                                    No hay contratos modificados de @grupoAvisosActivo.Nombre.ToLowerInvariant().
                                 </div>
                             }
                             else
                             {
-                                <div class="list-group">
+                                <ul class="avisos-lista">
                                     @foreach (var contrato in grupoAvisosActivo.Contratos)
                                     {
-                                        <div @key="contrato.Id" class="list-group-item">
-                                            <div class="d-flex w-100 justify-content-between align-items-center">
-                                                <div class="flex-grow-1">
-                                                    <div class="d-flex align-items-center mb-1">
-                                                        <i class="bi bi-@grupoAvisosActivo.Icono text-@grupoAvisosActivo.Color me-2" aria-hidden="true"></i>
-                                                        <h6 class="mb-0"><strong>Contrato #@contrato.Id</strong> - @contrato.NombreCliente</h6>
-                                                    </div>
-                                                    <p class="mb-1 text-muted" style="font-size: 0.9rem;"><strong>Estado:</strong> @contrato.Estado | <strong>Comercial:</strong> @contrato.Comercial</p>
-                                                    @if (!string.IsNullOrEmpty(contrato.Direccion))
-                                                    {
-                                                        <p class="mb-0 text-muted" style="font-size: 0.85rem;"><i class="bi bi-geo-alt me-1"></i>@contrato.Direccion</p>
-                                                    }
-                                                </div>
-                                                <div class="text-end ms-3 d-flex flex-column align-items-end gap-2">
-                                                    <small class="text-muted d-block"><i class="bi bi-clock me-1"></i>@contrato.FechaModificacion?.ToString("dd/MM/yyyy HH:mm")</small>
-                                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="async () => await IrAContrato(contrato)">Ver contrato</button>
-                                                    <div class="form-check">
-                                                        <input id="@($"contrato-visto-{contrato.Id}")" class="form-check-input" type="checkbox" aria-label="Marcar contrato @contrato.Id como visto" @onchange="args => MarcarContratoVistoAsync(contrato, args)" />
-                                                        <label class="form-check-label" for="@($"contrato-visto-{contrato.Id}")">Visto</label>
-                                                    </div>
-                                                </div>
+                                        <li @key="contrato.Id" class="aviso">
+                                            <div class="aviso-principal">
+                                                <strong>#@contrato.Id · @contrato.NombreCliente</strong>
+                                                <span class="aviso-meta">
+                                                    <span class="badge @ClaseEstadoAviso(contrato.Estado)">@contrato.Estado</span>
+                                                    @if (!string.IsNullOrWhiteSpace(contrato.Comercial)) { <span>· @contrato.Comercial</span> }
+                                                </span>
+                                                @if (!string.IsNullOrEmpty(contrato.Direccion))
+                                                {
+                                                    <small class="text-muted">@contrato.Direccion</small>
+                                                }
                                             </div>
-                                        </div>
+                                            <div class="aviso-visto form-check">
+                                                <input id="@($"contrato-visto-{contrato.Id}")" class="form-check-input" type="checkbox" aria-label="Marcar contrato @contrato.Id como visto" @onchange="args => MarcarContratoVistoAsync(contrato, args)" />
+                                                <label class="form-check-label" for="@($"contrato-visto-{contrato.Id}")">Visto</label>
+                                            </div>
+                                            <div class="aviso-lateral">
+                                                <small class="text-muted">@contrato.FechaModificacion?.ToString("dd/MM/yyyy · HH:mm")</small>
+                                                <button type="button" class="btn btn-link btn-sm" @onclick="async () => await IrAContrato(contrato)">Ver contrato</button>
+                                            </div>
+                                        </li>
                                     }
-                                </div>
+                                </ul>
                             }
                         </div>
                     }
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" @onclick="CerrarModalAvisos">Cerrar</button>
                 </div>
             </div>
         </div>
     </div>
 }
 
-<style>
-    .nav-link:hover {
-        background-color: rgba(255, 255, 255, 0.1) !important;
-    }
-
-    .btn-incidencia:hover {
-        background-color: rgba(255, 255, 255, 0.1) !important;
-    }
-
-    .btn-optime:hover,
-    .btn-avisos-contratos:hover {
-        background-color: rgba(255, 255, 255, 0.1) !important;
-    }
-
-    .dropdown-menu {
-        background-color: #2d2d2d;
-        border: none !important;
-    }
-
-    .dropdown-item {
-        color: #fff;
-        transition: all 0.3s ease;
-        border: none !important;
-        border-top: none !important;
-        border-bottom: none !important;
-    }
-
-    .dropdown-item:hover {
-        background-color: rgba(255, 255, 255, 0.1);
-        color: #fff;
-    }
-
-    /* Eliminar separadores entre elementos */
-    .dropdown-divider {
-        border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-    }
-
-    /* Estilos para submenús multinivel */
-    .dropdown-submenu {
-        position: relative;
-        border: none !important;
-    }
-
-    /* En escritorio, submenús a la derecha */
-    @@media (min-width: 992px) {
-        .dropdown-submenu .dropdown-menu {
-            top: 0;
-            left: 100%;
-            margin-top: -1px;
-            margin-left: 0;
-            border: none !important;
-            display: none;
-        }
-
-        .dropdown-submenu .dropdown-menu.show {
-            display: block;
-        }
-    }
-    
-    /* En móvil, submenús horizontales debajo */
-    @@media (max-width: 991.98px) {
-        .dropdown-submenu .dropdown-menu {
-            position: static !important;
-            display: none;
-        }
-        
-        .dropdown-submenu .dropdown-menu.show {
-            display: flex !important;
-        }
-    }
-
-    .dropdown-submenu > .dropdown-item::after {
-        content: "\f285";
-        font-family: "bootstrap-icons";
-        float: right;
-        margin-left: 10px;
-        border: none !important;
-    }
-
-    /* Eliminar cualquier borde en los items de lista */
-    .dropdown-menu li {
-        border: none !important;
-        border-top: none !important;
-        border-bottom: none !important;
-    }
-</style>
-
 @code {
     private bool mostrarModalSolicitudUsuario;
     private bool cargado = false;
-    private bool reaplicarPaletaTrasNavegacion;
-    private string? logoUrl;
-    private string LogoMenuUrl => AuthService.EsSuperAdmin || string.IsNullOrWhiteSpace(logoUrl) ? "VoltiaSolutions.jpeg?v=3" : logoUrl;
+    private string? nombreEmpresa;
     private bool mostrarModalAvisos = false;
     private bool cargandoModificaciones = false;
     private bool marcandoTodosAvisos = false;
     private bool hayModificacionesNoVistas = false;
+    private int contadorNoVistos;
     private string? errorAvisos;
     private string tipoAvisoSeleccionado = "energia";
     private string? grupoPrincipalAbierto;
@@ -625,29 +413,104 @@
                 ? "contratos/alarmas"
                 : "contratos/energia";
 
-    private string ClaseRuta(string ruta)
+    private bool HayAvisos => hayModificacionesNoVistas || notificacionRenovaciones?.NoLeida == true;
+    private string Iniciales => string.IsNullOrWhiteSpace(AuthService.UsuarioActual?.NombreUsuario) ? "U" : AuthService.UsuarioActual!.NombreUsuario.Trim()[0].ToString().ToUpperInvariant();
+    private string SubtituloUsuario => !AuthService.EsSuperAdmin && !string.IsNullOrWhiteSpace(nombreEmpresa) ? nombreEmpresa! : AuthService.UsuarioActual?.Rol ?? string.Empty;
+
+    private IReadOnlyList<BuscadorGlobal.SeccionBusqueda> SeccionesBusqueda
     {
-        var rutaActual = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        return string.Equals(rutaActual, ruta, StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty;
+        get
+        {
+            var secciones = new List<BuscadorGlobal.SeccionBusqueda> { new("Inicio", "home", "Inicio", "house") };
+            if (AuthService.PuedeVerContratos)
+            {
+                secciones.Add(new("Nuevo contrato", "nuevo-contrato", "Contrataciones", "file-plus-2"));
+                if (!AuthService.EsProveedor && AuthService.PuedeVerClientes)
+                    secciones.Add(new("Clientes", "clientes", "Contrataciones", "users"));
+                secciones.Add(new("Contratos", RutaContratos, "Contrataciones", "files"));
+            }
+            if (AuthService.PuedeVerTarifas)
+            {
+                secciones.Add(new("Tarifas de luz", "tarifas/luz", "Tarifas", "zap"));
+                secciones.Add(new("Tarifas de gas", "tarifas/gas", "Tarifas", "flame"));
+                secciones.Add(new("Tarifas de telefonía", "tarifas/telefonia", "Tarifas", "phone"));
+                secciones.Add(new("Tarifas de alarmas", "tarifas/alarmas", "Tarifas", "shield-check"));
+                secciones.Add(new("Servicios Luz", "tarifas/servicios", "Tarifas", "tag"));
+                secciones.Add(new("Servicios Gas", "tarifas/servicios-gas", "Tarifas", "tag"));
+                secciones.Add(new("Comercializadoras", "tarifas/comercializadoras", "Tarifas", "building-2"));
+                secciones.Add(new("Operadoras", "tarifas/operadoras", "Tarifas", "phone"));
+                secciones.Add(new("Empresas Alarmas", "tarifas/empresas-alarmas", "Tarifas", "shield-check"));
+            }
+            if (AuthService.PuedeVerLiquidaciones) secciones.Add(new("Liquidaciones", "liquidaciones", "Gestiones", "hand-coins"));
+            if (AuthService.PuedeVerOfertas) secciones.Add(new("Ofertas", "ofertas", "Gestiones", "tag"));
+            secciones.Add(new("Noticias", "noticias", "Gestiones", "megaphone"));
+            if (PuedeVerRenovaciones) secciones.Add(new("Renovaciones", "renovaciones", "Gestiones", "repeat"));
+            secciones.Add(new("Repositorio", "repositorio", "Gestiones", "folder-open"));
+            if (AuthService.PuedeVerSips) secciones.Add(new("SIPS", "sips", "Gestiones", "credit-card"));
+            if (AuthService.EsAdministrador || AuthService.EsBackoffice)
+            {
+                if (AuthService.EsSuperAdmin)
+                {
+                    secciones.Add(new("Gestión Usuarios", "usuarios", "Ajustes", "users"));
+                    secciones.Add(new("Gestión Empresas", "empresas", "Ajustes", "building-2"));
+                    secciones.Add(new("Inteligencia artificial", "ajustes/ia", "Ajustes", "settings"));
+                }
+                secciones.Add(new("Tareas", "tareas", "Ajustes", "list-checks"));
+                secciones.Add(new("Inicio Rápido", "inicio-rapido", "Ajustes", "zap"));
+                if (AuthService.EsSuperAdmin || AuthService.EsAdministrador)
+                    secciones.Add(new("Datos de Empresa", "configuracion-empresa", "Ajustes", "building-2"));
+                if (formularioOptimeHabilitado) secciones.Add(new("Optime", "optime", "Accesos directos", "store"));
+            }
+            else
+            {
+                secciones.Add(new("Tareas", "tareas", "Tareas", "list-checks"));
+            }
+            if (AuthService.PuedeVerIncidencias) secciones.Add(new("Incidencias", "incidencias", "Accesos directos", "message-square-warning"));
+            secciones.Add(new("Mi perfil", "mi-perfil", "Cuenta", "circle-user"));
+            secciones.Add(new("Cambiar contraseña", "cambiar-password", "Cuenta", "key-round"));
+            return secciones;
+        }
+    }
+
+    private string RutaActual => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+
+    private bool EsRuta(string ruta, bool prefijo = false) =>
+        prefijo
+            ? RutaActual.StartsWith(ruta, StringComparison.OrdinalIgnoreCase)
+            : string.Equals(RutaActual, ruta, StringComparison.OrdinalIgnoreCase);
+
+    private string ClaseRuta(string ruta, bool prefijo = false) => EsRuta(ruta, prefijo) ? "active" : string.Empty;
+
+    private string? GrupoDeRuta()
+    {
+        var ruta = RutaActual.ToLowerInvariant();
+        if (ruta is "nuevo-contrato" || ruta.StartsWith("clientes") || ruta.StartsWith("contratos")) return "contrataciones";
+        if (ruta.StartsWith("tarifas")) return "tarifas";
+        if (ruta is "liquidaciones" or "ofertas" or "noticias" or "renovaciones" or "repositorio" || ruta.StartsWith("sips")) return "gestiones";
+        if (ruta is "usuarios" or "empresas" or "ajustes/ia" or "inicio-rapido" or "configuracion-empresa") return "ajustes";
+        if (ruta == "tareas" && (AuthService.EsAdministrador || AuthService.EsBackoffice)) return "ajustes";
+        return null;
     }
 
     private void AlternarGrupoPrincipal(string grupo)
     {
-        if (grupoPrincipalAbierto == grupo)
-        {
-            grupoPrincipalAbierto = null;
-            return;
-        }
-
-        grupoPrincipalAbierto = grupo;
+        grupoPrincipalAbierto = grupoPrincipalAbierto == grupo ? null : grupo;
     }
+
+    private static string ClaseEstadoAviso(string? estado) => estado?.ToLowerInvariant() switch
+    {
+        "pte carga" or "pte firma" or "solicitado" or "en curso" or "en incidencia" or "retrocomision" => "bg-warning",
+        "baja" or "cancelado" or "scoring" => "bg-danger",
+        "activo" or "act/facturable" => "bg-success",
+        _ => "bg-primary"
+    };
 
     private IEnumerable<(string Tipo, string Nombre, string Icono, string Color, List<Contrato> Contratos)> ObtenerGruposContratosModificados()
     {
         var categorias = new[]
         {
-            (Tipo: "energia", Nombre: "Energía", Icono: "lightning-charge-fill", Color: "warning"),
-            (Tipo: "telefonia", Nombre: "Telefonía", Icono: "telephone-fill", Color: "primary"),
+            (Tipo: "energia", Nombre: "Energía", Icono: "zap", Color: "warning"),
+            (Tipo: "telefonia", Nombre: "Telefonía", Icono: "phone", Color: "primary"),
             (Tipo: "alarma", Nombre: "Alarmas", Icono: "shield-check", Color: "danger")
         };
 
@@ -712,7 +575,13 @@
             notificacionRenovaciones = null;
             errorRenovaciones = null;
         }
-        _ = InvokeAsync(async () => { await CargarAvisoRenovacionesAsync(); StateHasChanged(); });
+        _ = InvokeAsync(async () =>
+        {
+            await MigrarEstadoContratosVistosAsync();
+            await VerificarModificacionesNoVistas();
+            await CargarAvisoRenovacionesAsync();
+            StateHasChanged();
+        });
     }
 
     private async Task AbrirRenovacionesAsync()
@@ -730,6 +599,7 @@
 
     protected override void OnInitialized()
     {
+        grupoPrincipalAbierto = GrupoDeRuta();
         AuthService.OnAuthStateChanged += AlCambiarSesion;
         ContratoService.ContratosActualizados += AlActualizarContratos;
         Navigation.LocationChanged += AlCambiarUbicacion;
@@ -746,9 +616,12 @@
 
     private void AlCambiarUbicacion(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
-        grupoPrincipalAbierto = null;
-        reaplicarPaletaTrasNavegacion = true;
-        _ = InvokeAsync(StateHasChanged);
+        grupoPrincipalAbierto = GrupoDeRuta();
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            try { await JS.InvokeVoidAsync("voltiaUi.cerrarMenu"); } catch (Exception) { }
+        });
     }
 
     private async Task MigrarEstadoContratosVistosAsync()
@@ -756,20 +629,29 @@
         if (AuthService.EmpresaId <= 0 || AuthService.UsuarioActual == null)
             return;
 
+        var empresaId = AuthService.EmpresaId;
+        var usuarioId = AuthService.UsuarioActual.Id;
+        var claveActual = STORAGE_KEY_ACTUAL;
         await contratosVistosLock.WaitAsync();
         try
         {
-            if (await LocalStorage.GetItemAsync<Dictionary<int, DateTime>>(STORAGE_KEY_ACTUAL) != null)
-                return;
-
-            var contratosVistosLegacy = await SessionStorage.GetItemAsync<Dictionary<int, DateTime>>(LEGACY_STORAGE_KEY);
-            await LocalStorage.SetItemAsync(STORAGE_KEY_ACTUAL, contratosVistosLegacy ?? new Dictionary<int, DateTime>());
-            if (contratosVistosLegacy != null)
+            var vistos = await LocalStorage.GetItemAsync<Dictionary<int, DateTime>>(claveActual);
+            var legacy = vistos == null
+                ? await SessionStorage.GetItemAsync<Dictionary<int, DateTime>>(LEGACY_STORAGE_KEY)
+                : null;
+            vistos ??= legacy;
+            if (vistos == null) return;
+            if (AuthService.EmpresaId != empresaId || AuthService.UsuarioActual?.Id != usuarioId)
+                throw new UnauthorizedAccessException("La sesión o empresa cambió durante la operación.");
+            await ContratosVistosService.GuardarAsync(vistos);
+            await LocalStorage.RemoveItemAsync(claveActual);
+            if (legacy != null)
                 await SessionStorage.RemoveItemAsync(LEGACY_STORAGE_KEY);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[NavMenu] No se pudo migrar el estado de notificaciones vistas: {ex.Message}");
+            Logger.LogError(ex, "No se pudo importar el estado de notificaciones vistas");
+            errorAvisos = "No se pudo importar el estado anterior de las notificaciones.";
         }
         finally
         {
@@ -783,13 +665,12 @@
         {
             Console.WriteLine("[NavMenu] Iniciando componente NavMenu");
             await AuthService.CargarSesionAsync();
-            await CargarLogoAsync();
-            await CargarAparienciaAsync();
+            await CargarNombreEmpresaAsync();
             await CargarConfiguracionOptimeAsync();
             await MigrarEstadoContratosVistosAsync();
             await VerificarModificacionesNoVistas();
             await CargarAvisoRenovacionesAsync();
-            
+
             // Iniciar timer para verificar cada 30 segundos
             if (AuthService.PuedeVerContratos)
             {
@@ -803,14 +684,10 @@
             {
                 Console.WriteLine("[NavMenu] Timer NO iniciado - usuario no puede ver contratos");
             }
-            
+
+            grupoPrincipalAbierto = GrupoDeRuta();
             cargado = true;
             StateHasChanged();
-        }
-        else if (reaplicarPaletaTrasNavegacion)
-        {
-            reaplicarPaletaTrasNavegacion = false;
-            await JS.InvokeVoidAsync("voltiaApariencia.inicializar");
         }
     }
 
@@ -825,52 +702,20 @@
         });
     }
 
-    private async Task CargarLogoAsync()
+    private async Task CargarNombreEmpresaAsync()
     {
-        logoUrl = null;
+        nombreEmpresa = null;
         if (!AuthService.EstaAutenticado || AuthService.EmpresaId <= 0 || AuthService.EsSuperAdmin)
             return;
 
         try
         {
             var configuracion = await ConfiguracionService.ObtenerConfiguracionAsync();
-            logoUrl = configuracion?.LogoUrl;
+            nombreEmpresa = configuracion?.NombreEmpresa;
         }
         catch (Exception)
         {
-            logoUrl = null;
-        }
-    }
-
-    private async Task CargarAparienciaAsync()
-    {
-        if (!AuthService.EstaAutenticado)
-            return;
-
-        if (AuthService.EsSuperAdmin)
-        {
-            AparienciaService.Aplicar(AparienciaService.PaletaPredeterminada);
-            await JS.InvokeVoidAsync("voltiaApariencia.establecerModo", "superadmin");
-            return;
-        }
-
-        if (AuthService.EmpresaId <= 0)
-            return;
-
-        try
-        {
-            await JS.InvokeVoidAsync("voltiaApariencia.establecerModo", "empresa");
-            var configuracion = await ConfiguracionService.ObtenerConfiguracionAsync();
-            AparienciaService.Aplicar(
-                configuracion?.TemaVisual,
-                configuracion?.TemaColorAcento,
-                configuracion?.TemaColorBarra,
-                configuracion?.TemaColorFondo);
-            await JS.InvokeVoidAsync("voltiaApariencia.aplicar", AparienciaService.PaletaActualVisual, AuthService.EmpresaId, true);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[NavMenu] No se pudo aplicar la apariencia de la empresa: {ex.Message}");
+            nombreEmpresa = null;
         }
     }
 
@@ -893,47 +738,52 @@
     {
         try
         {
-            if (AuthService.PuedeVerContratos)
+            if (AuthService.EstaAutenticado && AuthService.EmpresaId > 0 && AuthService.PuedeVerContratos)
             {
+                var empresaId = AuthService.EmpresaId;
+                var usuarioId = AuthService.UsuarioActual!.Id;
                 var contratosEnergia = await ContratoService.ObtenerTodosPorTipoAsync("energia", AuthService.UsuarioActual?.Rol, AuthService.UsuarioActual?.NombreUsuario, AuthService.UsuarioActual?.Id);
                 var contratosTelefonia = await ContratoService.ObtenerTodosPorTipoAsync("telefonia", AuthService.UsuarioActual?.Rol, AuthService.UsuarioActual?.NombreUsuario, AuthService.UsuarioActual?.Id);
                 var contratosAlarmas = await ContratoService.ObtenerTodosPorTipoAsync("alarma", AuthService.UsuarioActual?.Rol, AuthService.UsuarioActual?.NombreUsuario, AuthService.UsuarioActual?.Id);
-                
+
                 Console.WriteLine($"[NavMenu] Contratos obtenidos - Energía: {contratosEnergia.Count()}, Telefonía: {contratosTelefonia.Count()}, Alarmas: {contratosAlarmas.Count()}");
-                
+
                 var todosContratos = contratosEnergia.Concat(contratosTelefonia).Concat(contratosAlarmas)
                     .Where(c => c.FechaModificacion.HasValue)
                     .OrderByDescending(c => c.FechaModificacion)
                     .ToList();
 
                 Console.WriteLine($"[NavMenu] Total contratos con FechaModificacion: {todosContratos.Count}");
-                
+
                 // Obtener contratos vistos con sus fechas de modificación
                 Dictionary<int, DateTime> contratosVistos;
                 await contratosVistosLock.WaitAsync();
                 try
                 {
-                    contratosVistos = await LocalStorage.GetItemAsync<Dictionary<int, DateTime>>(STORAGE_KEY_ACTUAL) ?? new Dictionary<int, DateTime>();
+                    if (AuthService.EmpresaId != empresaId || AuthService.UsuarioActual?.Id != usuarioId)
+                        return;
+                    contratosVistos = await ContratosVistosService.ObtenerAsync();
                 }
                 finally
                 {
                     contratosVistosLock.Release();
                 }
-                
-                Console.WriteLine($"[NavMenu] Contratos vistos en storage: {contratosVistos.Count}");
-                
+
+                if (AuthService.EmpresaId != empresaId || AuthService.UsuarioActual?.Id != usuarioId)
+                    return;
                 // Verificar si hay contratos nuevos o modificados después de ser vistos
-                hayModificacionesNoVistas = todosContratos.Any(c => 
-                    !contratosVistos.ContainsKey(c.Id) || 
+                contadorNoVistos = todosContratos.Count(c =>
+                    !contratosVistos.ContainsKey(c.Id) ||
                     (c.FechaModificacion.HasValue && contratosVistos[c.Id] < c.FechaModificacion.Value));
-                
+                hayModificacionesNoVistas = contadorNoVistos > 0;
+
                 Console.WriteLine($"[NavMenu] Hay modificaciones no vistas: {hayModificacionesNoVistas}");
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[NavMenu] Error en VerificarModificacionesNoVistas: {ex.Message}");
-            hayModificacionesNoVistas = false;
+            Logger.LogError(ex, "Error al comprobar las notificaciones de contratos");
+            errorAvisos = "No se pudieron comprobar las notificaciones de contratos. Vuelve a intentarlo.";
         }
     }
 
@@ -945,15 +795,21 @@
 
         try
         {
+            var empresaId = AuthService.EmpresaId;
+            var usuarioId = AuthService.UsuarioActual?.Id;
             var contratosEnergia = await ContratoService.ObtenerTodosPorTipoAsync("energia", AuthService.UsuarioActual?.Rol, AuthService.UsuarioActual?.NombreUsuario, AuthService.UsuarioActual?.Id);
             var contratosTelefonia = await ContratoService.ObtenerTodosPorTipoAsync("telefonia", AuthService.UsuarioActual?.Rol, AuthService.UsuarioActual?.NombreUsuario, AuthService.UsuarioActual?.Id);
             var contratosAlarmas = await ContratoService.ObtenerTodosPorTipoAsync("alarma", AuthService.UsuarioActual?.Rol, AuthService.UsuarioActual?.NombreUsuario, AuthService.UsuarioActual?.Id);
-            
+
             var todosContratos = contratosEnergia.Concat(contratosTelefonia).Concat(contratosAlarmas).ToList();
             await contratosVistosLock.WaitAsync();
             try
             {
-                var contratosVistos = await LocalStorage.GetItemAsync<Dictionary<int, DateTime>>(STORAGE_KEY_ACTUAL) ?? new Dictionary<int, DateTime>();
+                if (AuthService.EmpresaId != empresaId || AuthService.UsuarioActual?.Id != usuarioId)
+                    return;
+                var contratosVistos = await ContratosVistosService.ObtenerAsync();
+                if (AuthService.EmpresaId != empresaId || AuthService.UsuarioActual?.Id != usuarioId)
+                    return;
                 contratosModificados = todosContratos
                     .Where(contrato => contrato.FechaModificacion.HasValue)
                     .Where(contrato => !contratosVistos.TryGetValue(contrato.Id, out var fechaVista) || fechaVista < contrato.FechaModificacion!.Value)
@@ -974,8 +830,10 @@
 
             await VerificarModificacionesNoVistas();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Error al cargar las notificaciones de contratos");
+            errorAvisos = "No se pudieron cargar las notificaciones de contratos. Vuelve a intentarlo.";
             contratosModificados = new List<Contrato>();
         }
         finally
@@ -996,19 +854,23 @@
         var marcado = args.Value is bool valor && valor || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
         if (!marcado || !contrato.FechaModificacion.HasValue) return;
 
+        var empresaId = AuthService.EmpresaId;
+        var usuarioId = AuthService.UsuarioActual?.Id;
         var actualizado = false;
         await contratosVistosLock.WaitAsync();
         try
         {
-            var contratosVistos = await LocalStorage.GetItemAsync<Dictionary<int, DateTime>>(STORAGE_KEY_ACTUAL) ?? new Dictionary<int, DateTime>();
-            contratosVistos[contrato.Id] = contrato.FechaModificacion.Value;
-            await LocalStorage.SetItemAsync(STORAGE_KEY_ACTUAL, contratosVistos);
+            if (AuthService.EmpresaId != empresaId || AuthService.UsuarioActual?.Id != usuarioId)
+                throw new UnauthorizedAccessException("La sesión o empresa cambió durante la operación.");
+            await ContratosVistosService.GuardarAsync(new Dictionary<int, DateTime> { [contrato.Id] = contrato.FechaModificacion.Value });
             contratosModificados.RemoveAll(item => item.Id == contrato.Id);
+            errorAvisos = null;
             actualizado = true;
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error al guardar el estado Visto del contrato: {ex.Message}");
+            Logger.LogError(ex, "Error al marcar el aviso del contrato como leído");
+            errorAvisos = "No se pudo marcar el contrato como visto. Vuelve a intentarlo.";
         }
         finally
         {
@@ -1038,16 +900,10 @@
             await contratosVistosLock.WaitAsync();
             try
             {
-                var contratosVistos = await LocalStorage.GetItemAsync<Dictionary<int, DateTime>>(STORAGE_KEY_ACTUAL) ?? new Dictionary<int, DateTime>();
-                foreach (var contrato in modificados)
-                {
-                    var fechaModificacion = contrato.FechaModificacion!.Value;
-                    if (!contratosVistos.TryGetValue(contrato.Id, out var fechaVista) || fechaVista < fechaModificacion)
-                        contratosVistos[contrato.Id] = fechaModificacion;
-                }
-
+                if (AuthService.EmpresaId != empresaId || AuthService.UsuarioActual?.Id != usuario.Id)
+                    throw new UnauthorizedAccessException("La sesión o empresa cambió durante la operación.");
                 if (modificados.Count > 0)
-                    await LocalStorage.SetItemAsync(STORAGE_KEY_ACTUAL, contratosVistos);
+                    await ContratosVistosService.GuardarAsync(modificados.ToDictionary(contrato => contrato.Id, contrato => contrato.FechaModificacion!.Value));
             }
             finally
             {
@@ -1099,7 +955,7 @@
         AuthService.OnAuthStateChanged -= AlCambiarSesion;
         ContratoService.ContratosActualizados -= AlActualizarContratos;
         Navigation.LocationChanged -= AlCambiarUbicacion;
-        
+
         if (verificacionTimer != null)
         {
             verificacionTimer.Stop();
@@ -1107,5 +963,3 @@
         }
     }
 }
-
-

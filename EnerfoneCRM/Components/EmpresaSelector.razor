@@ -3,13 +3,12 @@
 @inject AuthService AuthService
 @inject EmpresaService EmpresaService
 @inject NavigationManager Navigation
-@inject IJSRuntime JS
 @implements IDisposable
 
 @if (AuthService.EsSuperAdmin)
 {
-    <div class="px-3 py-2">
-        <label for="empresa-actual" class="form-label text-white">Empresa</label>
+    <div class="sb-empresa">
+        <label for="empresa-actual" class="sb-caption">Empresa</label>
         <select id="empresa-actual" class="form-select form-select-sm" value="@AuthService.EmpresaId" @onchange="CambiarEmpresa">
             <option value="0">Seleccionar empresa</option>
             @foreach (var empresa in empresas.Where(empresa => empresa.Activa))
@@ -58,7 +57,6 @@
         try
         {
             await AuthService.SeleccionarEmpresaAsync(empresaId);
-            await JS.InvokeVoidAsync("voltiaApariencia.establecerModo", "superadmin");
             Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
         }
         catch (Exception ex) { error = ex.Message; }

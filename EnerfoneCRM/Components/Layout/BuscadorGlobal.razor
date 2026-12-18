@@ -1,0 +1,224 @@
+@using EnerfoneCRM.Models
+@using EnerfoneCRM.Services
+@using System.Globalization
+@using System.Text
+@inject AuthService AuthService
+@inject ContratoService ContratoService
+@inject NavigationManager Navigation
+@inject ILogger<BuscadorGlobal> Logger
+
+<div class="hd-search @(abiertoMovil ? "is-open" : string.Empty)" role="search">
+    <button type="button" class="hd-btn hd-search-toggle" aria-label="Buscar" aria-expanded="@abiertoMovil" @onclick="AlternarMovil">
+        <LucideIcon Name="search" />
+    </button>
+    <div class="hd-search-box">
+        <LucideIcon Name="search" Class="hd-search-ico" />
+        <input id="buscador-global" type="search" autocomplete="off" spellcheck="false"
+               placeholder="Buscar cliente, DNI o CUPS" aria-label="Buscar cliente, DNI, CUPS o sección"
+               aria-controls="buscador-resultados" aria-expanded="@MostrarResultados"
+               value="@texto" @oninput="AlCambiarTexto" @onfocus="AlEnfocar" @onkeydown="AlPulsarTecla" />
+        <kbd class="hd-kbd" aria-hidden="true">Ctrl K</kbd>
+
+        @if (MostrarResultados)
+        {
+            <div id="buscador-resultados" class="hd-results" role="listbox" aria-label="Resultados de búsqueda">
+                @if (cargando)
+                {
+                    <div class="hd-results-empty" role="status">Buscando…</div>
+                }
+                else if (!secciones.Any() && !contratos.Any())
+                {
+                    <div class="hd-results-empty" role="status">No hay coincidencias para «@texto».</div>
+                }
+                else
+                {
+                    @if (secciones.Any())
+                    {
+                        <div class="hd-results-title">Secciones</div>
+                        @foreach (var seccion in secciones)
+                        {
+                            <a class="hd-result" role="option" href="@seccion.Ruta" @onclick="Cerrar">
+                                <span class="hd-result-ico"><LucideIcon Name="@seccion.Icono" /></span>
+                                <span class="hd-result-text"><strong>@seccion.Nombre</strong><small>@seccion.Grupo</small></span>
+                            </a>
+                        }
+                    }
+                    @if (contratos.Any())
+                    {
+                        <div class="hd-results-title">Contratos y suministros</div>
+                        @foreach (var contrato in contratos)
+                        {
+                            <button type="button" class="hd-result" role="option" @onclick="() => IrAContrato(contrato)">
+                                <span class="hd-result-ico"><LucideIcon Name="@IconoContrato(contrato)" /></span>
+                                <span class="hd-result-text">
+                                    <strong>@(contrato.NombreCliente ?? "Sin nombre")</strong>
+                                    <small>@DescripcionContrato(contrato)</small>
+                                </span>
+                            </button>
+                        }
+                    }
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    public sealed record SeccionBusqueda(string Nombre, string Ruta, string Grupo, string Icono);
+
+    [Parameter] public IReadOnlyList<SeccionBusqueda> Secciones { get; set; } = Array.Empty<SeccionBusqueda>();
+
+    private const int MaximoResultados = 6;
+    private string texto = string.Empty;
+    private bool abierto;
+    private bool abiertoMovil;
+    private bool cargando;
+    private DateTime? cargaContratos;
+    private int empresaCargada;
+    private List<Contrato> todosContratos = new();
+    private List<SeccionBusqueda> secciones = new();
+    private List<Contrato> contratos = new();
+
+    private bool MostrarResultados => abierto && texto.Trim().Length >= 2;
+
+    private void AlternarMovil() => abiertoMovil = !abiertoMovil;
+
+    private async Task AlEnfocar()
+    {
+        abierto = true;
+        await AsegurarContratosAsync();
+        Filtrar();
+    }
+
+    private async Task AlCambiarTexto(ChangeEventArgs args)
+    {
+        texto = args.Value?.ToString() ?? string.Empty;
+        abierto = true;
+        await AsegurarContratosAsync();
+        Filtrar();
+    }
+
+    private async Task AlPulsarTecla(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            Cerrar();
+        }
+        else if (args.Key == "Enter" && MostrarResultados)
+        {
+            if (secciones.FirstOrDefault() is { } seccion)
+            {
+                Cerrar();
+                Navigation.NavigateTo(seccion.Ruta);
+            }
+            else if (contratos.FirstOrDefault() is { } contrato)
+            {
+                await IrAContrato(contrato);
+            }
+        }
+    }
+
+    private void Cerrar()
+    {
+        abierto = false;
+        abiertoMovil = false;
+        texto = string.Empty;
+    }
+
+    private async Task AsegurarContratosAsync()
+    {
+        if (!AuthService.EstaAutenticado || !AuthService.PuedeVerContratos || AuthService.UsuarioActual == null) return;
+        var vigente = cargaContratos.HasValue && DateTime.UtcNow - cargaContratos.Value < TimeSpan.FromMinutes(2) && empresaCargada == AuthService.EmpresaId;
+        if (vigente || cargando) return;
+
+        cargando = true;
+        try
+        {
+            var usuario = AuthService.UsuarioActual;
+            todosContratos = (await ContratoService.ObtenerTodosPorTipoAsync(string.Empty, usuario.Rol, usuario.NombreUsuario, usuario.Id)).ToList();
+            cargaContratos = DateTime.UtcNow;
+            empresaCargada = AuthService.EmpresaId;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "No se pudieron cargar los contratos para el buscador");
+            todosContratos = new List<Contrato>();
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void Filtrar()
+    {
+        var consulta = Normalizar(texto);
+        if (consulta.Length < 2)
+        {
+            secciones = new();
+            contratos = new();
+            return;
+        }
+
+        secciones = Secciones
+            .Where(seccion => Normalizar(seccion.Nombre).Contains(consulta) || Normalizar(seccion.Grupo).Contains(consulta))
+            .Take(MaximoResultados)
+            .ToList();
+
+        contratos = todosContratos
+            .Where(contrato => Coincide(contrato, consulta))
+            .OrderByDescending(contrato => contrato.FechaCreacion ?? DateTime.MinValue)
+            .Take(MaximoResultados)
+            .ToList();
+    }
+
+    private static bool Coincide(Contrato contrato, string consulta) =>
+        Normalizar(contrato.NombreCliente).Contains(consulta) ||
+        Normalizar(contrato.Dni).Contains(consulta) ||
+        Normalizar(contrato.EnCups).Contains(consulta) ||
+        Normalizar(contrato.EnCupsGas).Contains(consulta);
+
+    private static string Normalizar(string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor)) return string.Empty;
+        var descompuesto = valor.Trim().Normalize(NormalizationForm.FormD);
+        var resultado = new StringBuilder(descompuesto.Length);
+        foreach (var caracter in descompuesto)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(caracter) != UnicodeCategory.NonSpacingMark)
+                resultado.Append(char.ToLowerInvariant(caracter));
+        }
+        return resultado.ToString();
+    }
+
+    private static string TipoNormalizado(Contrato contrato) => Normalizar(contrato.Tipo) switch
+    {
+        "telefonia" => "telefonia",
+        "alarma" or "alarmas" => "alarmas",
+        _ => "energia"
+    };
+
+    private static string IconoContrato(Contrato contrato) => TipoNormalizado(contrato) switch
+    {
+        "telefonia" => "phone",
+        "alarmas" => "shield-check",
+        _ => "zap"
+    };
+
+    private static string DescripcionContrato(Contrato contrato)
+    {
+        var partes = new List<string> { $"#{contrato.Id}", TipoNormalizado(contrato) switch { "telefonia" => "Telefonía", "alarmas" => "Alarmas", _ => "Energía" } };
+        if (!string.IsNullOrWhiteSpace(contrato.EnCups)) partes.Add(contrato.EnCups!);
+        else if (!string.IsNullOrWhiteSpace(contrato.Dni)) partes.Add(contrato.Dni!);
+        if (!string.IsNullOrWhiteSpace(contrato.Estado)) partes.Add(contrato.Estado!);
+        return string.Join(" · ", partes);
+    }
+
+    private Task IrAContrato(Contrato contrato)
+    {
+        var ruta = TipoNormalizado(contrato);
+        Cerrar();
+        Navigation.NavigateTo($"/contratos/{ruta}?id={contrato.Id}", true);
+        return Task.CompletedTask;
+    }
+}

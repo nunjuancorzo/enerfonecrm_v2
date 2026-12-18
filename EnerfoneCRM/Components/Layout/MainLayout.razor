@@ -1,16 +1,11 @@
-﻿@inherits LayoutComponentBase
-@using EnerfoneCRM.Services
-@inject EnerfoneCRM.Services.EnvironmentService EnvService
+@inherits LayoutComponentBase
 @inject EnerfoneCRM.Services.AuthService AuthService
-@inject ConfiguracionService ConfiguracionService
-@inject AparienciaService AparienciaService
-@inject NavigationManager NavigationManager
-@implements IDisposable
 
-<div class="page app-shell">
+<div class="page app-shell" data-theme="voltia">
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido</a>
     <NavMenu />
 
-    <main class="main-content">
+    <main class="main-content" id="contenido-principal">
         <article class="content-wrapper">
             @Body
         </article>
@@ -26,43 +21,13 @@
 </div>
 
 @code {
-    protected override async Task OnInitializedAsync()
-    {
-        AparienciaService.OnChange += ActualizarApariencia;
-    }
-
-    private async Task CargarAparienciaEmpresaAsync()
-    {
-        try
-        {
-            var configuracion = await ConfiguracionService.ObtenerConfiguracionAsync();
-            AparienciaService.Aplicar(
-                configuracion?.TemaVisual,
-                configuracion?.TemaColorAcento,
-                configuracion?.TemaColorBarra,
-                configuracion?.TemaColorFondo);
-        }
-        catch
-        {
-            AparienciaService.Aplicar(AparienciaService.PaletaPredeterminada);
-        }
-    }
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             // Cargar sesión solo UNA VEZ cuando la app se carga
             await AuthService.CargarSesionAsync();
-            await CargarAparienciaEmpresaAsync();
             StateHasChanged();
         }
     }
-
-    public void Dispose()
-    {
-        AparienciaService.OnChange -= ActualizarApariencia;
-    }
-
-    private void ActualizarApariencia() => _ = InvokeAsync(StateHasChanged);
 }

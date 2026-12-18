@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 190" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="w1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7b5cff" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="#8d4bd6"/>
+      <stop offset="0.7" stop-color="#ff4f8b"/>
+      <stop offset="1" stop-color="#ff9a52"/>
+    </linearGradient>
+    <linearGradient id="w2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2b4a8f" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#a45bd8" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ffb066"/>
+    </linearGradient>
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.2"/></filter>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <g filter="url(#glow)" opacity="0.8" stroke="url(#w1)" stroke-width="3">
+      <path d="M90 190 C130 120 170 60 215 70 C260 80 280 40 320 0"/>
+      <path d="M110 190 C150 130 190 90 235 98 C270 105 295 70 320 40"/>
+    </g>
+    <g stroke="url(#w1)" stroke-width="1.4" opacity="0.95">
+      <path d="M70 190 C112 118 158 52 206 64 C254 76 282 36 320 -4"/>
+      <path d="M80 190 C124 122 168 62 214 72 C260 82 286 44 320 6"/>
+      <path d="M90 190 C134 128 178 72 222 80 C266 88 292 54 320 16"/>
+      <path d="M100 190 C144 134 188 82 232 90 C274 98 296 64 320 28"/>
+      <path d="M110 190 C152 140 198 94 240 100 C280 106 300 76 320 40"/>
+      <path d="M120 190 C162 146 206 106 248 110 C286 114 304 88 320 54"/>
+    </g>
+    <g stroke="url(#w2)" stroke-width="1.2" opacity="0.9">
+      <path d="M140 190 C180 150 220 122 262 126 C292 128 308 108 320 84"/>
+      <path d="M150 190 C190 156 228 132 268 136 C296 138 310 120 320 98"/>
+      <path d="M160 190 C198 162 236 142 274 146 C300 148 312 132 320 112"/>
+    </g>
+  </g>
+</svg>

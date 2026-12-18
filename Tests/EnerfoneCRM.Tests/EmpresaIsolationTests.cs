@@ -833,6 +833,50 @@ public class EmpresaIsolationTests
         Assert.Empty(verificacion.Decomisiones);
     }
 
+    [Theory]
+    [InlineData(1, 2, true)]
+    [InlineData(99, 2, true)]
+    [InlineData(1, 99, false)]
+    public async Task BajaLiquidadaUsaTarifaSeleccionadaYConservaComisionPagada(int tarifaOriginalId, int tarifaSeleccionadaId, bool valida)
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        using (var context = new ApplicationDbContext(options, 2, esSuperAdmin: true))
+        {
+            context.Usuarios.Add(new Usuario { Id = 1, NombreUsuario = "comercial" });
+            context.TarifasLuz.AddRange(
+                new TarifaLuz { Id = 1, Nombre = "Anterior", Comision = 80, DiasPenalizacion = 10, TipoPenalizacion = "Total" },
+                new TarifaLuz { Id = 2, Nombre = "Seleccionada", Comision = 45, DiasPenalizacion = 100, TipoPenalizacion = "Total" });
+            context.HistoricoLiquidaciones.Add(new HistoricoLiquidacion { Id = 10, UsuarioId = 1, Estado = "Liquidada", CantidadContratos = 1, TotalComisiones = 80 });
+            context.Contratos.Add(new Contrato { Id = 20, Tipo = "energia", Estado = "Liquidado", HistoricoLiquidacionId = 10,
+                EnTarifaId = tarifaOriginalId, FechaActivo = new DateTime(2026, 1, 1), Comision = 80 });
+            context.DetallesComisionLiquidacion.Add(new DetalleComisionLiquidacion { ContratoId = 20, HistoricoLiquidacionId = 10,
+                ColaboradorId = 1, ComisionColaborador = 80 });
+            context.SaveChanges();
+        }
+        var sesion = new EmpresaContext();
+        sesion.Establecer(2);
+        var servicio = new ContratoService(new DbContextProviderEnMemoria(options, new ConfigurationBuilder().Build(), new HttpContextAccessor(), sesion));
+        var contrato = (await servicio.ObtenerPorIdAsync(20))!;
+        contrato.Estado = "Baja";
+        contrato.FechaBaja = new DateTime(2026, 2, 20);
+        contrato.EnTarifaId = tarifaSeleccionadaId;
+        contrato.EnTarifa = "Seleccionada";
+        contrato.Comision = 45;
+
+        if (valida)
+            Assert.True(await servicio.ActualizarAsync(contrato));
+        else
+            Assert.Contains("tarifa de luz", (await Assert.ThrowsAsync<BajaLiquidacionException>(() => servicio.ActualizarAsync(contrato))).Message);
+
+        using var verificacion = new ApplicationDbContext(options, 2);
+        var guardado = Assert.Single(verificacion.Contratos);
+        Assert.Equal(valida ? "Baja" : "Liquidado", guardado.Estado);
+        Assert.Equal(valida ? tarifaSeleccionadaId : tarifaOriginalId, guardado.EnTarifaId);
+        Assert.Equal(80, guardado.Comision);
+        Assert.Equal(80, Assert.Single(verificacion.HistoricoLiquidaciones).TotalComisiones);
+        Assert.Equal(valida ? 80 : 0, verificacion.Decomisiones.Sum(d => d.ImporteDecomision));
+    }
+
     [Fact]
     public async Task GeneracionJerarquiaNoDuplicaImportesNiContratos()
     {

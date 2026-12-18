@@ -1951,19 +1951,8 @@
         validacionContrato?.LimpiarCampo("Facturas");
         try
         {
-            var archivo = e.File;
-            if (archivo.Size > 10 * 1024 * 1024)
-            {
-                mensajeError = "El archivo no debe superar los 10MB";
-                validacionContrato?.MostrarError("Facturas", mensajeError);
-                return;
-            }
-
-            using var ms = new MemoryStream();
-            await archivo.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024).CopyToAsync(ms);
-            var contenido = ms.ToArray();
-
-            facturasPendientes.Add((archivo.Name, contenido));
+            var archivos = await LecturaArchivosAdjuntos.LeerAsync(e);
+            facturasPendientes.AddRange(archivos);
             mensajeError = string.Empty;
             StateHasChanged();
         }

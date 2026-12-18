@@ -62,6 +62,27 @@ public class ValidezDniTests
     }
 
     [Fact]
+    public async Task CargasSucesivasDeDniConservanAmbosArchivos()
+    {
+        var (options, service) = Preparar();
+        using (var context = new ApplicationDbContext(options, 1))
+        {
+            context.Clientes.Add(new Cliente { Id = 1, Nombre = "Cliente", TipoCliente = "Particular", DniCif = "12345678Z" });
+            context.SaveChanges();
+        }
+
+        var primero = await service.GuardarArchivoAsync(1, "DNIParticular", "anverso.jpg", new byte[] { 1 }, Hoy);
+        var segundo = await service.GuardarArchivoAsync(1, "DNIParticular", "reverso.jpg", new byte[] { 2 }, Hoy);
+
+        Assert.True(primero.exito, primero.mensaje);
+        Assert.True(segundo.exito, segundo.mensaje);
+        var archivos = await service.ObtenerPorClienteYTipoAsync(1, "DNIParticular");
+        Assert.Equal(2, archivos.Count);
+        Assert.Equal(new byte[] { 1 }, (await service.DescargarArchivoAsync(primero.fichero!.Id)).contenido);
+        Assert.Equal(new byte[] { 2 }, (await service.DescargarArchivoAsync(segundo.fichero!.Id)).contenido);
+    }
+
+    [Fact]
     public async Task BuscaSoloDniVigenteDeLaEmpresaYDevuelveMetadatosSinContenido()
     {
         var (options, service) = Preparar();

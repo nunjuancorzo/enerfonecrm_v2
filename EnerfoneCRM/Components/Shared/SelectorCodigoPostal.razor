@@ -16,7 +16,7 @@
 {
     <div id="@errorId" class="invalid-feedback d-block" role="alert">@errorCodigoPostal</div>
 }
-@if (string.IsNullOrEmpty(errorCodigoPostal))
+@if (EditContext != null && string.IsNullOrEmpty(errorCodigoPostal))
 {
     <ValidationMessage For="ValueExpression" class="text-danger" />
 }

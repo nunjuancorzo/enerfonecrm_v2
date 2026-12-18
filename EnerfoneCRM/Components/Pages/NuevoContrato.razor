@@ -1,125 +1,52 @@
 @page "/nuevo-contrato"
 @using EnerfoneCRM.Services
+@using EnerfoneCRM.Components.Shared
 @inject AuthService AuthService
 @inject NavigationManager Navigation
 @rendermode InteractiveServer
 
 <PageTitle>Nuevo Contrato - Voltia Solutions</PageTitle>
 
-<div class="container-fluid px-4 py-4">
-    <div class="row mb-4">
-        <div class="col-12">
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="home">Inicio</a></li>
-                    <li class="breadcrumb-item active">Nuevo Contrato</li>
-                </ol>
-            </nav>
-        </div>
+<header class="pg-head">
+    <div>
+        <h1 class="pg-title">Nuevo contrato</h1>
+        <p class="pg-sub">Selecciona el tipo de contrato que deseas crear.</p>
     </div>
-
-    <div class="row">
-        <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">
-                        <i class="bi bi-file-earmark-plus me-2"></i>Nuevo Contrato
-                    </h4>
-                </div>
-                <div class="card-body p-5">
-                    <div class="row justify-content-center">
-                        <div class="col-12 text-center mb-4">
-                            <h5 class="text-muted">Selecciona el tipo de contrato que deseas crear</h5>
-                        </div>
-                    </div>
-
-                    <div class="row g-4 justify-content-center">
-                        <!-- Energía -->
-                        @if (!AuthService.EsProveedor || AuthService.EsProveedorEnergia)
-                        {
-                        <div class="col-md-4">
-                            <div class="card h-100 shadow-sm border-warning hover-card" style="cursor: pointer; transition: all 0.3s ease;" @onclick="CrearContratoEnergia">
-                                <div class="card-body text-center p-4">
-                                    <div class="mb-3">
-                                        <i class="bi bi-lightning-charge-fill" style="font-size: 5rem; color: #FFC107;"></i>
-                                    </div>
-                                    <h4 class="card-title mb-3">Energía</h4>
-                                    <p class="card-text text-muted">Crear contrato de suministro eléctrico o gas</p>
-                                </div>
-                            </div>
-                        </div>
-                        }
-
-                        <!-- Telefonía -->
-                        @if (!AuthService.EsProveedor || AuthService.EsProveedorTelefonia)
-                        {
-                            <div class="col-md-4">
-                                <div class="card h-100 shadow-sm border-primary hover-card" style="cursor: pointer; transition: all 0.3s ease;" @onclick="CrearContratoTelefonia">
-                                    <div class="card-body text-center p-4">
-                                        <div class="mb-3">
-                                            <i class="bi bi-telephone-fill" style="font-size: 5rem; color: #2196F3;"></i>
-                                        </div>
-                                        <h4 class="card-title mb-3">Telefonía</h4>
-                                        <p class="card-text text-muted">Crear contrato de fibra, móvil o convergente</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                        }
-
-                        <!-- Alarmas -->
-                        @if (!AuthService.EsProveedor || AuthService.EsProveedorAlarmas)
-                        {
-                            <div class="col-md-4">
-                                <div class="card h-100 shadow-sm border-danger hover-card" style="cursor: pointer; transition: all 0.3s ease;" @onclick="CrearContratoAlarmas">
-                                    <div class="card-body text-center p-4">
-                                        <div class="mb-3">
-                                            <i class="bi bi-shield-check" style="font-size: 5rem; color: #F44336;"></i>
-                                        </div>
-                                        <h4 class="card-title mb-3">Alarmas</h4>
-                                        <p class="card-text text-muted">Crear contrato de sistema de alarmas</p>
-                                    </div>
-                                </div>
-                            </div>
-                        }
-                    </div>
-
-                    <div class="row mt-4">
-                        <div class="col-12 text-center">
-                            <button type="button" class="btn btn-secondary" @onclick="Volver">
-                                <i class="bi bi-arrow-left me-2"></i>Volver
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="pg-actions">
+        <button type="button" class="btn btn-outline-secondary" @onclick="Volver">
+            <LucideIcon Name="file-text" /> Ver contratos
+        </button>
     </div>
+</header>
+
+<div class="nc-grid">
+    @if (!AuthService.EsProveedor || AuthService.EsProveedorEnergia)
+    {
+        <button type="button" class="nc-card" @onclick="CrearContratoEnergia">
+            <span class="nc-ico tone-orange"><LucideIcon Name="zap" /></span>
+            <h2>Energía</h2>
+            <p>Suministro eléctrico o de gas</p>
+        </button>
+    }
+
+    @if (!AuthService.EsProveedor || AuthService.EsProveedorTelefonia)
+    {
+        <button type="button" class="nc-card" @onclick="CrearContratoTelefonia">
+            <span class="nc-ico tone-blue"><LucideIcon Name="phone" /></span>
+            <h2>Telefonía</h2>
+            <p>Fibra, móvil o convergente</p>
+        </button>
+    }
+
+    @if (!AuthService.EsProveedor || AuthService.EsProveedorAlarmas)
+    {
+        <button type="button" class="nc-card" @onclick="CrearContratoAlarmas">
+            <span class="nc-ico tone-red"><LucideIcon Name="shield-check" /></span>
+            <h2>Alarmas</h2>
+            <p>Sistemas de alarma</p>
+        </button>
+    }
 </div>
-
-<style>
-    .hover-card:hover {
-        transform: translateY(-10px);
-        box-shadow: 0 10px 20px rgba(0,0,0,0.2) !important;
-    }
-
-    .hover-card {
-        transition: all 0.3s ease;
-    }
-
-    .hover-card:hover .bi {
-        animation: pulse 0.5s ease-in-out;
-    }
-
-    @@keyframes pulse {
-        0%, 100% {
-            transform: scale(1);
-        }
-        50% {
-            transform: scale(1.1);
-        }
-    }
-</style>
 
 @code {
     private void CrearContratoEnergia()
@@ -139,6 +66,12 @@
 
     private void Volver()
     {
-        Navigation.NavigateTo("/home");
+        Navigation.NavigateTo(!AuthService.EsProveedor || AuthService.EsProveedorEnergia
+            ? "/contratos/energia"
+            : AuthService.EsProveedorTelefonia
+                ? "/contratos/telefonia"
+                : AuthService.EsProveedorAlarmas
+                    ? "/contratos/alarmas"
+                    : "/home");
     }
 }

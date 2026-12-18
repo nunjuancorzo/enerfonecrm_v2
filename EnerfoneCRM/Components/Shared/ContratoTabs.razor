@@ -5,10 +5,13 @@
     <div>
         <h2 class="contract-page-title">Contratos</h2>
     </div>
-    @if (Acciones is not null)
-    {
-        <div class="contract-page-actions">@Acciones</div>
-    }
+    <div class="contract-page-actions">
+        @Acciones
+        @if (AuthService.PuedeVerContratos)
+        {
+            <a href="nuevo-contrato" class="btn btn-primary"><LucideIcon Name="plus" /> Nuevo contrato</a>
+        }
+    </div>
 </div>
 
 @if (AuthService.PuedeVerContratos)
@@ -19,7 +22,7 @@
         {
             <li class="nav-item" role="presentation">
                 <NavLink href="contratos/energia" class="nav-link" Match="NavLinkMatch.All">
-                    <i class="bi bi-lightning-charge-fill me-1"></i>Energía
+                    <LucideIcon Name="zap" />Energía
                 </NavLink>
             </li>
         }
@@ -27,7 +30,7 @@
         {
             <li class="nav-item" role="presentation">
                 <NavLink href="contratos/telefonia" class="nav-link" Match="NavLinkMatch.All">
-                    <i class="bi bi-phone me-1"></i>Telefonía
+                    <LucideIcon Name="phone" />Telefonía
                 </NavLink>
             </li>
         }
@@ -35,7 +38,7 @@
         {
             <li class="nav-item" role="presentation">
                 <NavLink href="contratos/alarmas" class="nav-link" Match="NavLinkMatch.All">
-                    <i class="bi bi-shield-check me-1"></i>Alarmas
+                    <LucideIcon Name="shield-check" />Alarmas
                 </NavLink>
             </li>
         }

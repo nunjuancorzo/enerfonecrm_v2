@@ -13,11 +13,14 @@ public sealed record PaletaVisual(
     public string TextoFondo => AparienciaService.ObtenerTextoContraste(Fondo);
 }
 
-public class AparienciaService
+/// <summary>
+/// Paletas de color que solo se conservan para los documentos adicionales (correos de firma, contratos firmados).
+/// La interfaz de la aplicación usa una identidad visual única (Voltia Solutions).
+/// </summary>
+public static class AparienciaService
 {
     public const string PaletaPredeterminada = "azul";
     public const string PaletaPersonalizada = "personalizada";
-    private static readonly PaletaVisual ColoresPersonalizadosPredeterminados = new(PaletaPersonalizada, "Personalizada", "#1D4ED8", "#172B4D", "#EFF6FF");
 
     public static IReadOnlyList<PaletaVisual> Paletas { get; } =
     [
@@ -28,11 +31,6 @@ public class AparienciaService
         new("grafito", "Grafito", "#374151", "#1F2329", "#F3F4F6"),
         new("granate", "Granate", "#9F2344", "#4A1F2F", "#FFF1F3")
     ];
-
-    public PaletaVisual PaletaActualVisual { get; private set; } = Paletas[0];
-    public string PaletaActual => PaletaActualVisual.Id;
-    public string VariablesCss => $"--crm-accent:{PaletaActualVisual.Acento};--crm-accent-rgb:{PaletaActualVisual.AcentoRgb};--crm-sidebar:{PaletaActualVisual.BarraLateral};--crm-sidebar-text:{PaletaActualVisual.TextoBarra};--crm-canvas:{PaletaActualVisual.Fondo};--crm-on-canvas:{PaletaActualVisual.TextoFondo};--crm-on-accent:{PaletaActualVisual.TextoAccion}";
-    public event Action? OnChange;
 
     public static bool EsPaletaValida(string? id) => id == PaletaPersonalizada || Paletas.Any(paleta => paleta.Id == id);
 
@@ -50,14 +48,6 @@ public class AparienciaService
         id == PaletaPersonalizada
             ? CrearPersonalizada(acento, barraLateral, fondo)
             : Paletas.FirstOrDefault(paleta => paleta.Id == id) ?? Paletas[0];
-
-    public void Aplicar(string? id, string? acento = null, string? barraLateral = null, string? fondo = null)
-    {
-        PaletaActualVisual = Resolver(id, acento, barraLateral, fondo);
-        OnChange?.Invoke();
-    }
-
-    public static PaletaVisual ObtenerBasePersonalizada() => ColoresPersonalizadosPredeterminados;
 
     internal static string ConvertirAcentoRgb(string color)
     {
