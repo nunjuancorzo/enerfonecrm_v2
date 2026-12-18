@@ -1,93 +1,73 @@
 @using EnerfoneCRM.Models
 @using EnerfoneCRM.Services
+@using EnerfoneCRM.Components.Shared
 @inject ConfiguracionService ConfiguracionService
 @inject AuthService AuthService
+@rendermode InteractiveServer
 
 <footer class="app-footer">
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-md-4 mb-3 mb-md-0">
-                <h6 class="fw-bold mb-2">
-                    <i class="bi bi-building me-2"></i>@(configuracion?.NombreEmpresa ?? "Voltia Solutions")
-                </h6>
-                @if (!string.IsNullOrEmpty(configuracion?.Cif))
-                {
-                    <p class="mb-1 small">CIF: @configuracion.Cif</p>
-                }
-                @if (!string.IsNullOrEmpty(configuracion?.Direccion))
-                {
-                    <p class="mb-1 small">
-                        <i class="bi bi-geo-alt me-1"></i>
-                        @configuracion.Direccion
-                        @if (!string.IsNullOrEmpty(configuracion.CodigoPostal) || !string.IsNullOrEmpty(configuracion.Ciudad))
-                        {
-                            <br />
-                            <span class="ms-3">@configuracion.CodigoPostal @configuracion.Ciudad</span>
-                        }
-                    </p>
-                }
-            </div>
-            
-            <div class="col-md-4 mb-3 mb-md-0">
-                <h6 class="fw-bold mb-2">
-                    <i class="bi bi-telephone me-2"></i>Contacto
-                </h6>
-                @if (!string.IsNullOrEmpty(configuracion?.Telefono))
-                {
-                    <p class="mb-1 small">
-                        <i class="bi bi-phone me-1"></i>
-                        <a href="tel:@configuracion.Telefono" class="text-decoration-none">@configuracion.Telefono</a>
-                    </p>
-                }
-                @if (!string.IsNullOrEmpty(configuracion?.Email))
-                {
-                    <p class="mb-1 small">
-                        <i class="bi bi-envelope me-1"></i>
-                        <a href="mailto:@configuracion.Email" class="text-decoration-none">@configuracion.Email</a>
-                    </p>
-                }
-                @if (!string.IsNullOrEmpty(configuracion?.Web))
-                {
-                    <p class="mb-1 small">
-                        <i class="bi bi-globe me-1"></i>
-                        <a href="@configuracion.Web" target="_blank" class="text-decoration-none">@configuracion.Web</a>
-                    </p>
-                }
-            </div>
-            
-            <div class="col-md-4">
-                <h6 class="fw-bold mb-2">
-                    <i class="bi bi-shield-check me-2"></i>Protección de Datos
-                </h6>
-                <p class="mb-1 small">
-                    Los datos personales que nos facilites serán tratados conforme a lo establecido en el 
-                    Reglamento (UE) 2016/679 (RGPD) y la Ley Orgánica 3/2018 (LOPDGDD).
-                </p>
-                <p class="mb-0 small">
-                    <i class="bi bi-lock me-1"></i>
-                    Tus datos están protegidos y no serán cedidos a terceros sin tu consentimiento.
-                </p>
-            </div>
-        </div>
-        
-        <hr class="my-3 border-light opacity-25" />
-        
-        <div class="row">
-            <div class="col-12 text-center">
-                <p class="mb-0 small opacity-75">
-                    © @DateTime.Now.Year @(configuracion?.NombreEmpresa ?? "Voltia Solutions"). Todos los derechos reservados.
-                    <span class="mx-2">|</span>
-                    Sistema de Gestión CRM
-                    <span class="mx-2">|</span>
-                    <span class="badge bg-secondary">Versión 14122026</span>
-                </p>
-            </div>
-        </div>
+    <div class="ft-brand">
+        <strong>© @DateTime.Now.Year Voltia Solutions</strong>
+        <span>CRM · Versión 18122026</span>
     </div>
+    <nav class="ft-links" aria-label="Información legal y contacto">
+        <div class="ft-item">
+            <button type="button" class="ft-link" aria-expanded="@(panel == "contacto")" aria-controls="ft-contacto" @onclick='() => Alternar("contacto")'>
+                <LucideIcon Name="mail" /> Contacto
+            </button>
+            @if (panel == "contacto")
+            {
+                <div id="ft-contacto" class="ft-panel" role="region" aria-label="Contacto">
+                    <strong>@(configuracion?.NombreEmpresa ?? "Voltia Solutions")</strong>
+                    @if (!string.IsNullOrEmpty(configuracion?.Cif))
+                    {
+                        <span>CIF: @configuracion.Cif</span>
+                    }
+                    @if (!string.IsNullOrEmpty(configuracion?.Direccion))
+                    {
+                        <span>@configuracion.Direccion @configuracion.CodigoPostal @configuracion.Ciudad</span>
+                    }
+                    @if (!string.IsNullOrEmpty(configuracion?.Telefono))
+                    {
+                        <a href="tel:@configuracion.Telefono">@configuracion.Telefono</a>
+                    }
+                    @if (!string.IsNullOrEmpty(configuracion?.Email))
+                    {
+                        <a href="mailto:@configuracion.Email">@configuracion.Email</a>
+                    }
+                    @if (!string.IsNullOrEmpty(configuracion?.Web))
+                    {
+                        <a href="@configuracion.Web" target="_blank" rel="noopener noreferrer">@configuracion.Web</a>
+                    }
+                </div>
+            }
+        </div>
+        <div class="ft-item">
+            <button type="button" class="ft-link" aria-expanded="@(panel == "datos")" aria-controls="ft-datos" @onclick='() => Alternar("datos")'>
+                <LucideIcon Name="shield-check" /> Protección de datos
+            </button>
+            @if (panel == "datos")
+            {
+                <div id="ft-datos" class="ft-panel ft-panel-wide" role="region" aria-label="Protección de datos">
+                    <span>
+                        Los datos personales que nos facilites serán tratados conforme a lo establecido en el
+                        Reglamento (UE) 2016/679 (RGPD) y la Ley Orgánica 3/2018 (LOPDGDD).
+                    </span>
+                    <span>Tus datos están protegidos y no serán cedidos a terceros sin tu consentimiento.</span>
+                </div>
+            }
+        </div>
+        <a class="ft-link" href="#" onclick="window.scrollTo({ top: 0, behavior: 'smooth' }); return false;">
+            <LucideIcon Name="arrow-up" /> Volver arriba
+        </a>
+    </nav>
 </footer>
 
 @code {
     private ConfiguracionEmpresa? configuracion;
+    private string? panel;
+
+    private void Alternar(string nombre) => panel = panel == nombre ? null : nombre;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Ilustración de energía renovable al amanecer">
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#091a30"/>
+      <stop offset="0.5" stop-color="#0d2943"/>
+      <stop offset="0.68" stop-color="#11475e"/>
+      <stop offset="0.8" stop-color="#1c7b88"/>
+      <stop offset="1" stop-color="#2a97a0"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe9b8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffe9b8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="colina1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f8798"/>
+      <stop offset="1" stop-color="#15677b"/>
+    </linearGradient>
+    <linearGradient id="colina2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17697d"/>
+      <stop offset="1" stop-color="#0f4a60"/>
+    </linearGradient>
+    <linearGradient id="colina3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#114f66"/>
+      <stop offset="1" stop-color="#0b3a50"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f6fb6"/>
+      <stop offset="1" stop-color="#173f78"/>
+    </linearGradient>
+    <g id="aspa">
+      <path d="M0 0 C4 -30 6 -80 0 -150 C-6 -80 -4 -30 0 0Z" fill="#cdeaf3"/>
+    </g>
+    <g id="turbina">
+      <path d="M-3 0 L3 0 L1.4 175 L-1.4 175Z" fill="#dff1f6"/>
+      <circle r="6" fill="#f1fafc"/>
+      <use href="#aspa"/>
+      <use href="#aspa" transform="rotate(120)"/>
+      <use href="#aspa" transform="rotate(240)"/>
+      <circle r="3.4" fill="#ffffff"/>
+    </g>
+    <pattern id="rejilla" width="22" height="22" patternUnits="userSpaceOnUse">
+      <path d="M0 0H22M0 0V22" stroke="#8fcbe6" stroke-opacity="0.65" stroke-width="1.1" fill="none"/>
+    </pattern>
+  </defs>
+
+  <rect width="800" height="1000" fill="url(#cielo)"/>
+
+  <g fill="#cfe8f2">
+    <circle cx="70" cy="92" r="1.6" opacity="0.7"/><circle cx="168" cy="210" r="1.3" opacity="0.6"/><circle cx="310" cy="64" r="1.5" opacity="0.8"/>
+    <circle cx="428" cy="168" r="1.2" opacity="0.6"/><circle cx="560" cy="96" r="1.7" opacity="0.7"/><circle cx="672" cy="232" r="1.3" opacity="0.6"/>
+    <circle cx="738" cy="128" r="1.5" opacity="0.7"/><circle cx="120" cy="350" r="1.3" opacity="0.5"/><circle cx="262" cy="410" r="1.2" opacity="0.5"/>
+    <circle cx="520" cy="360" r="1.4" opacity="0.55"/><circle cx="640" cy="440" r="1.2" opacity="0.45"/><circle cx="40" cy="470" r="1.2" opacity="0.4"/>
+    <circle cx="380" cy="290" r="1.1" opacity="0.5"/><circle cx="470" cy="520" r="1.2" opacity="0.4"/><circle cx="215" cy="540" r="1.1" opacity="0.4"/>
+  </g>
+
+  <circle cx="226" cy="790" r="230" fill="url(#halo)"/>
+  <circle cx="226" cy="800" r="92" fill="#ffe2a6" opacity="0.28"/>
+  <circle cx="226" cy="800" r="80" fill="#ffe6b0"/>
+
+  <g fill="#57a0b0" opacity="0.55">
+    <path d="M520 668 C540 650 585 646 612 656 C640 648 690 652 706 668 Z"/>
+    <path d="M140 724 C170 706 232 702 262 716 C300 708 350 712 372 726 Z" opacity="0.7"/>
+  </g>
+
+  <path d="M0 780 C70 748 150 738 230 760 C330 786 420 756 520 742 C620 728 720 748 800 770 V1000 H0Z" fill="url(#colina1)"/>
+
+  <use href="#turbina" transform="translate(358 704) scale(0.78)"/>
+  <use href="#turbina" transform="translate(48 790) scale(0.6)"/>
+
+  <path d="M0 832 C90 800 190 800 290 826 C390 852 470 818 560 796 C650 776 730 790 800 812 V1000 H0Z" fill="url(#colina2)"/>
+
+  <use href="#turbina" transform="translate(516 690) scale(1.32)"/>
+
+  <path d="M0 902 C110 868 230 880 330 902 C440 926 560 880 680 868 C740 862 780 868 800 874 V1000 H0Z" fill="url(#colina3)"/>
+
+  <g stroke="#a6d8ee" stroke-width="3" stroke-linejoin="round">
+    <polygon points="132,1000 222,862 474,868 372,1000" fill="url(#panel)"/>
+    <polygon points="132,1000 222,862 474,868 372,1000" fill="url(#rejilla)" stroke="none"/>
+    <polygon points="404,1000 484,870 714,878 632,1000" fill="url(#panel)"/>
+    <polygon points="404,1000 484,870 714,878 632,1000" fill="url(#rejilla)" stroke="none"/>
+    <polygon points="664,1000 722,880 806,888 806,1000" fill="url(#panel)"/>
+    <polygon points="664,1000 722,880 806,888 806,1000" fill="url(#rejilla)" stroke="none"/>
+  </g>
+</svg>

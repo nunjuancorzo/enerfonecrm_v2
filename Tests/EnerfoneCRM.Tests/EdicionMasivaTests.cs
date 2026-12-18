@@ -7,9 +7,12 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using EnerfoneCRM.Components.Pages;
+using EnerfoneCRM.Components.Shared;
 using EnerfoneCRM.Models;
 using EnerfoneCRM.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -236,6 +239,58 @@ public class EdicionMasivaTests
         Assert.Equal(columnas, renderer.ContarElementos(id, "td"));
     }
 
+    [Fact]
+    public async Task TablaDeClientesRenderizaElSelectorPostalSinFormulario()
+    {
+        var pagina = new ClientesEdicionMasiva();
+        var auth = (AuthService)RuntimeHelpers.GetUninitializedObject(typeof(AuthService));
+        typeof(AuthService).GetField("_usuarioActual", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(auth, new Usuario { Rol = "Administrador" });
+        typeof(ClientesEdicionMasiva).GetProperty("AuthService", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pagina, auth);
+        typeof(ClientesEdicionMasiva).GetProperty("JSRuntime", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pagina, new PortapapelesPrueba());
+        GetField<List<Cliente>>(pagina, "clientes").Add(new Cliente());
+        using var renderer = new RendererPrueba();
+        var id = renderer.Adjuntar(pagina);
+        await renderer.Dispatcher.InvokeAsync(() =>
+            typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(pagina, null));
+        Assert.Empty(renderer.Errores);
+        Assert.True(renderer.ContarElementos(id, "td") > 0);
+    }
+
+    [Fact]
+    public async Task SelectorPostalMantieneMensajesDeValidacionEnFormulario()
+    {
+        var cliente = new Cliente();
+        var contexto = new EditContext(cliente);
+        new ValidationMessageStore(contexto).Add(new FieldIdentifier(cliente, nameof(Cliente.CodigoPostal)), "Código postal obligatorio");
+        using var renderer = new RendererPrueba();
+        var formulario = new FormularioPostalPrueba(cliente, contexto);
+        var id = renderer.Adjuntar(formulario);
+        await renderer.Dispatcher.InvokeAsync(() =>
+            typeof(ComponentBase).GetMethod("StateHasChanged", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(formulario, null));
+        Assert.Empty(renderer.Errores);
+        Assert.True(renderer.ContieneTexto(id, "Código postal obligatorio"));
+    }
+
+    private sealed class FormularioPostalPrueba(Cliente cliente, EditContext contexto) : ComponentBase
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<CascadingValue<EditContext>>(0);
+            builder.AddAttribute(1, "Value", contexto);
+            builder.AddAttribute(2, "ChildContent", (RenderFragment)(contenido =>
+            {
+                contenido.OpenComponent<SelectorCodigoPostal>(0);
+                contenido.AddAttribute(1, "Value", cliente.CodigoPostal);
+                contenido.AddAttribute(2, "ValueExpression", (System.Linq.Expressions.Expression<Func<string?>>)(() => cliente.CodigoPostal));
+                contenido.CloseComponent();
+            }));
+            builder.CloseComponent();
+        }
+    }
+
     private static ComponentBase CrearPagina(string tipo)
     {
         ComponentBase pagina = tipo switch
@@ -302,6 +357,19 @@ public class EdicionMasivaTests
         public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
         public List<Exception> Errores { get; } = new();
         public int Adjuntar(IComponent component) => AssignRootComponentId(component);
+        public bool ContieneTexto(int id, string texto)
+        {
+            var frames = GetCurrentRenderTreeFrames(id);
+            for (var i = 0; i < frames.Count; i++)
+            {
+                var frame = frames.Array[i];
+                if (frame.FrameType == RenderTreeFrameType.Text && frame.TextContent.Contains(texto))
+                    return true;
+                if (frame.FrameType == RenderTreeFrameType.Component && ContieneTexto(frame.ComponentId, texto))
+                    return true;
+            }
+            return false;
+        }
         public int ContarElementos(int id, string elemento)
         {
             var frames = GetCurrentRenderTreeFrames(id);

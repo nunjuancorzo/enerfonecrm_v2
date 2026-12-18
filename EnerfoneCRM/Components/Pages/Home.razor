@@ -1,16 +1,19 @@
-﻿@page "/home"
+@page "/home"
 @layout Layout.MainLayout
+@using System.Globalization
 @using EnerfoneCRM.Services
 @using EnerfoneCRM.Models
 @using EnerfoneCRM.Components.Layout
+@using EnerfoneCRM.Components.Shared
 @using Microsoft.JSInterop
 @inject AuthService AuthService
 @inject ClienteService ClienteService
-@inject ContratoService ContratoService
+@inject DashboardContratosService DashboardContratos
 @inject TareaPendienteService TareaService
 @inject MensajeBienvenidaService MensajeBienvenidaService
+@inject RenovacionesService RenovacionesService
+@inject MapaProvinciasEspana MapaEspana
 @inject NavigationManager Navigation
-@inject IJSRuntime JSRuntime
 @rendermode InteractiveServer
 
 <PageTitle>Voltia Solutions</PageTitle>
@@ -26,374 +29,508 @@
 }
 else if (AuthService.EstaAutenticado)
 {
-    <div class="container-fluid dashboard-page">
-        <!-- Encabezado con saludo -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <h2 class="fw-bold">Bienvenido, @AuthService.UsuarioActual?.NombreUsuario</h2>
-                @if (!string.IsNullOrEmpty(errorCargaDashboard))
+    <div class="home">
+        <header class="pg-head">
+            <div>
+                <h1 class="pg-title">Resumen comercial</h1>
+                <p class="pg-sub"><LucideIcon Name="calendar-days" /> @FechaHoy</p>
+            </div>
+            @if (AuthService.PuedeVerContratos)
+            {
+                <a href="nuevo-contrato" class="btn btn-primary"><LucideIcon Name="plus" /> Nuevo contrato</a>
+            }
+        </header>
+
+        @if (!string.IsNullOrEmpty(errorCargaDashboard))
+        {
+            <div class="alert alert-warning" role="alert">@errorCargaDashboard</div>
+        }
+
+        <section aria-labelledby="home-modalidad">
+            <div class="sec-head">
+                <h2 id="home-modalidad">Contratos por modalidad</h2>
+                @if (AuthService.PuedeVerContratos)
                 {
-                    <div class="alert alert-warning mt-3 mb-0" role="alert">
-                        <i class="bi bi-exclamation-triangle me-2"></i>@errorCargaDashboard
-                    </div>
+                    <a href="@RutaContratos" class="sec-link">Ver todos los contratos <LucideIcon Name="chevron-right" /></a>
                 }
             </div>
-        </div>
+            <div class="mod-grid">
+                <a href="@RutaContratos" class="mod-card mod-total" aria-label="@totalContratos contratos en total. Abrir todas las modalidades">
+                    <img class="mod-onda" src="img/home-onda.svg" alt="" />
+                    <strong class="mod-num">@Numero(totalContratos)</strong>
+                    <span class="mod-total-label">Contratos en total</span>
+                </a>
+                <a href="contratos/energia" class="mod-card mod-energia">
+                    <span class="mod-name">Energía</span>
+                    <strong class="mod-num">@Numero(contratosEnergia)</strong>
+                    <span class="mod-pill">@Porcentaje(contratosEnergia, totalContratos)</span>
+                    <img class="mod-art" src="img/home-rayo.svg" alt="" />
+                    <LucideIcon Name="arrow-up-right" Class="mod-go" />
+                </a>
+                <a href="contratos/telefonia" class="mod-card mod-telefonia">
+                    <span class="mod-name">Telefonía</span>
+                    <strong class="mod-num">@Numero(contratosTelefonia)</strong>
+                    <span class="mod-pill">@Porcentaje(contratosTelefonia, totalContratos)</span>
+                    <img class="mod-art" src="img/home-telefono.svg" alt="" />
+                    <LucideIcon Name="arrow-up-right" Class="mod-go" />
+                </a>
+                <a href="contratos/alarmas" class="mod-card mod-alarmas">
+                    <span class="mod-name">Alarmas</span>
+                    <strong class="mod-num">@Numero(contratosAlarmas)</strong>
+                    <span class="mod-pill">@Porcentaje(contratosAlarmas, totalContratos)</span>
+                    <img class="mod-art" src="img/home-escudo.svg" alt="" />
+                    <LucideIcon Name="arrow-up-right" Class="mod-go" />
+                </a>
+            </div>
+        </section>
 
-        <!-- Acceso rápido al Comparador -->
-        @if (AuthService.EsAdminOBackoffice)
+        @if (AuthService.PuedeVerContratos && contratosDashboard.Any())
         {
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="card home-comparator-banner">
-                        <div class="card-body py-4">
-                            <div class="row align-items-center">
-                                <div class="col-md-8">
-                                        <div class="d-flex align-items-center">
-                                        <div class="rounded-3 p-3 me-3 home-comparator-icon">
-                                            <i class="bi bi-lightning-charge-fill fs-2"></i>
-                                        </div>
-                                        <div class="home-comparator-copy">
-                                            <h5 class="mb-1 fw-bold">Comparador de Tarifas de Energía</h5>
-                                            <p class="mb-0 small">Encuentra la mejor tarifa para tus clientes en segundos</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-md-4 text-md-end mt-3 mt-md-0">
-                                    <a href="/comparador/energia" class="btn btn-light btn-lg fw-bold home-comparator-button">
-                                        <i class="bi bi-search me-2"></i>Comparar Tarifas
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
+            <section class="home-flow" aria-labelledby="home-estados" aria-roledescription="carrusel">
+                <div class="sec-head">
+                    <h2 id="home-estados">Contratos por estado</h2>
+                    <div class="home-flow-controls">
+                        <span data-state-range aria-live="polite"></span>
+                        <button type="button" class="btn-icon" data-voltia-action="estados-anteriores" aria-label="Estados anteriores"><LucideIcon Name="chevron-left" /></button>
+                        <button type="button" class="btn-icon" data-voltia-action="estados-siguientes" aria-label="Estados siguientes"><LucideIcon Name="chevron-right" /></button>
                     </div>
                 </div>
+                <div class="home-state-rail" tabindex="0" aria-label="Estados con contratos. Usa las flechas para desplazarte">
+                    @foreach (var grupo in contratosDashboard.GroupBy(c => c.Estado ?? "").OrderBy(g => OrdenEstado(g.Key)))
+                    {
+                        var estado = grupo.Key;
+                        var estilo = PresentacionEstado(estado);
+                        <article class="home-stage" style="--stage-tone: @estilo.Color">
+                            <a class="home-stage-head" href="@Listado(estado: estado)">
+                                <span class="home-stage-icon"><LucideIcon Name="@estilo.Icono" /></span>
+                                <span>@(string.IsNullOrEmpty(estado) ? "Sin estado" : estado)</span>
+                                <strong>@Numero(grupo.Count())</strong>
+                                <LucideIcon Name="chevron-right" />
+                            </a>
+                            <div class="home-stage-parts">
+                                @foreach (var tipo in ModalidadesDashboard)
+                                {
+                                    var cantidad = grupo.Count(c => c.Tipo == tipo);
+                                    <a class="@(cantidad == 0 ? "sin-contratos" : null)" href="@(cantidad > 0 ? Listado(tipo, estado) : null)" aria-disabled="@(cantidad == 0)" aria-label="@($"{estado}, {NombreModalidad(tipo)}, {cantidad}")">
+                                        <span class="@ClaseTipo(tipo)"><LucideIcon Name="@IconoTipo(tipo)" /><b>@Numero(cantidad)</b></span>
+                                        @NombreModalidad(tipo)
+                                    </a>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+
+        <section class="kpi-strip" aria-label="Indicadores secundarios">
+            <a href="@(AuthService.PuedeVerClientes && !AuthService.EsProveedor ? "clientes" : RutaContratos)" class="kpi">
+                <span class="kpi-ico tone-blue"><LucideIcon Name="user-round" /></span>
+                <span class="kpi-text"><small>Clientes</small><strong>@Numero(totalClientes)</strong></span>
+                <LucideIcon Name="chevron-right" Class="kpi-go" />
+            </a>
+            <a href="@Listado(grupo: "activos")" class="kpi">
+                <span class="kpi-ico tone-teal"><LucideIcon Name="files" /></span>
+                <span class="kpi-text"><small>Contratos activos</small><strong>@Numero(contratosActivos)</strong></span>
+                <LucideIcon Name="chevron-right" Class="kpi-go" />
+            </a>
+            <a href="@(AuthService.PuedeVerLiquidaciones ? "liquidaciones" : RutaContratos)" class="kpi">
+                <span class="kpi-ico tone-grey"><LucideIcon Name="circle-dollar-sign" /></span>
+                <span class="kpi-text">
+                    <small>Comisión facturable</small>
+                    <strong>@if (!AuthService.EsSuperAdmin && !AuthService.EsAdminOBackoffice) { @comisionTotal.ToString("N2", Es)<text> €</text> }</strong>
+                </span>
+                <LucideIcon Name="chevron-right" Class="kpi-go" />
+            </a>
+            <a href="@Listado(estado: "Pte Carga")" class="kpi">
+                <span class="kpi-ico tone-red"><LucideIcon Name="cloud-upload" /></span>
+                <span class="kpi-text"><small>Pendientes de carga</small><strong>@Numero(contratosPendientes)</strong></span>
+                <LucideIcon Name="chevron-right" Class="kpi-go" />
+            </a>
+        </section>
+
+        @if (AuthService.PuedeVerContratos)
+        {
+            var cartera = DashboardContratosService.Filtrar(contratosDashboard, configuracionRenovaciones, DateTime.Today, modalidadCartera).ToList();
+            var companias = cartera.GroupBy(DashboardContratosService.Compania).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).ToList();
+            var meses = DashboardContratosService.Meses(contratosDashboard, configuracionRenovaciones, DateTime.Today, mesesGrafico);
+            var pico = Math.Max(1, meses.Max(m => Math.Max(m.Activos, m.Caducados)));
+            <div class="home-overview">
+                <section class="card pnl" aria-labelledby="home-cartera">
+                    <div class="pnl-head">
+                        <h2 id="home-cartera">Cartera por compañía</h2>
+                        <select class="form-select" aria-label="Modalidad de la cartera" @bind="modalidadCartera">
+                            <option value="energia">Energía</option><option value="telefonia">Telefonía</option><option value="alarma">Alarmas</option><option value="">Todas</option>
+                        </select>
+                    </div>
+                    <p class="home-overview-note">@Numero(cartera.Count) contratos · @Numero(companias.Count) compañías</p>
+                    <div class="home-company-rows">
+                        @foreach (var compania in companias)
+                        {
+                            <a class="home-company" href="@Listado(modalidadCartera, compania: compania.Key)">
+                                <span title="@compania.Key">@compania.Key</span>
+                                <span class="top-barra"><span class="@($"barra-{companias.IndexOf(compania) % 4 + 1}")" style="width: @Mapa(compania.Count() * 100d / Math.Max(1, companias[0].Count()))%"></span></span>
+                                <strong>@Numero(compania.Count())</strong>
+                            </a>
+                        }
+                        @if (companias.Count == 0) { <p class="pnl-vacio">Sin contratos</p> }
+                    </div>
+                </section>
+                <section class="card pnl" aria-labelledby="home-tendencia">
+                    <div class="pnl-head">
+                        <h2 id="home-tendencia">Activos y caducados</h2>
+                        <select class="form-select" aria-label="Periodo del gráfico" @bind="mesesGrafico"><option value="3">3 meses</option><option value="6">6 meses</option></select>
+                    </div>
+                    <p class="home-overview-note">Estado actual por mes de creación</p>
+                    <div class="home-chart-keys"><span>Activos <b>@Numero(meses.Sum(m => m.Activos))</b></span><span>Caducados <b>@Numero(meses.Sum(m => m.Caducados))</b></span></div>
+                    <div class="home-bar-chart">
+                        @foreach (var mes in meses)
+                        {
+                            <div class="home-chart-month">
+                                <div class="home-chart-pair">
+                                    <a href="@(mes.Activos > 0 ? Listado(grupo: "activos", desde: mes.Desde, hasta: mes.Hasta) : null)" aria-disabled="@(mes.Activos == 0)" style="--bar-height: @Mapa(mes.Activos * 100d / pico)%" aria-label="@($"{mes.Desde.ToString("MMMM yyyy", Es)} · Activos · {mes.Activos}")" title="@($"{mes.Desde.ToString("MMMM yyyy", Es)} · Activos · {mes.Activos}")"><span>@Numero(mes.Activos)</span></a>
+                                    <a href="@(mes.Caducados > 0 ? Listado(grupo: "caducados", desde: mes.Desde, hasta: mes.Hasta) : null)" aria-disabled="@(mes.Caducados == 0)" style="--bar-height: @Mapa(mes.Caducados * 100d / pico)%" aria-label="@($"{mes.Desde.ToString("MMMM yyyy", Es)} · Caducados · {mes.Caducados}")" title="@($"{mes.Desde.ToString("MMMM yyyy", Es)} · Caducados · {mes.Caducados}")"><span>@Numero(mes.Caducados)</span></a>
+                                </div>
+                                <small>@mes.Desde.ToString("MMM yy", Es)</small>
+                            </div>
+                        }
+                    </div>
+                </section>
             </div>
         }
 
-        <!-- Tarjetas de métricas principales -->
-        <div class="row g-4 mb-4">
-            <div class="col-xl-3 col-md-6">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <p class="text-muted mb-1 small">Total Clientes</p>
-                                <h3 class="fw-bold mb-0">@totalClientes</h3>
-                                @if (AuthService.UsuarioActual?.Rol == "Administrador")
-                                {
-                                    <small class="text-muted"><i class="bi bi-people"></i> Sistema completo</small>
-                                }
-                                else
-                                {
-                                    <small class="text-muted"><i class="bi bi-person"></i> Tus clientes</small>
-                                }
-                            </div>
-                            <div class="bg-primary bg-opacity-10 rounded-3 p-3 d-flex align-items-center justify-content-center">
-                                <i class="bi bi-people-fill fs-3 text-primary"></i>
-                            </div>
-                        </div>
-                    </div>
+        <div>
+            <section class="card pnl" aria-labelledby="home-recientes">
+                <div class="pnl-head">
+                    <h2 id="home-recientes">Contratos recientes</h2>
+                    @if (AuthService.PuedeVerContratos)
+                    {
+                        <a href="@RutaContratos" class="sec-link">Ver todos <LucideIcon Name="chevron-right" /></a>
+                    }
                 </div>
-            </div>
+                @if (contratosRecientes.Any())
+                {
+                    <ul class="rec-list">
+                        @foreach (var contrato in contratosRecientes)
+                        {
+                            <li>
+                                <button type="button" class="rec-row" @onclick="() => IrAContrato(contrato)">
+                                    <span class="rec-ico @ClaseTipo(contrato.Tipo)"><LucideIcon Name="@IconoTipo(contrato.Tipo)" /></span>
+                                    <span class="rec-nombre">@(contrato.NombreCliente ?? "Sin nombre")</span>
+                                    <span class="rec-prov">@ProveedorContrato(contrato)</span>
+                                    <span class="rec-estado"><span class="badge @EstadoContratoUi.Clase(contrato.Estado)">@(contrato.Estado ?? "Sin estado")</span></span>
+                                    <span class="rec-fecha">@(contrato.FechaCreacion?.ToString("dd/MM/yyyy") ?? "—")</span>
+                                    <LucideIcon Name="chevron-right" Class="rec-go" />
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="pnl-vacio">No hay actividad reciente</p>
+                }
+            </section>
 
-            <div class="col-xl-3 col-md-6">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <p class="text-muted mb-1 small">Contratos Activos</p>
-                                <h3 class="fw-bold mb-0">@contratosActivos</h3>
-                                <small class="text-muted"><i class="bi bi-check-circle"></i> En el sistema</small>
-                            </div>
-                            <div class="bg-success bg-opacity-10 rounded-3 p-3 d-flex align-items-center justify-content-center">
-                                <i class="bi bi-file-text-fill fs-3 text-success"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-xl-3 col-md-6">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <p class="text-muted mb-1 small">Comisión facturable</p>
-                                <h3 class="fw-bold mb-0">@comisionTotal.ToString("N2") €</h3>
-                                <small class="text-muted"><i class="bi bi-cash-coin"></i> Suma de comisiones</small>
-                            </div>
-                            <div class="bg-warning bg-opacity-10 rounded-3 p-3 d-flex align-items-center justify-content-center">
-                                <i class="bi bi-currency-euro fs-3 text-warning"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-xl-3 col-md-6">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <p class="text-muted mb-1 small">Pendientes de carga</p>
-                                <h3 class="fw-bold mb-0">@contratosPendientes</h3>
-                                <small class="text-info"><i class="bi bi-clock"></i> Pendientes de carga</small>
-                            </div>
-                            <div class="bg-danger bg-opacity-10 rounded-3 p-3 d-flex align-items-center justify-content-center">
-                                <i class="bi bi-exclamation-triangle-fill fs-3 text-danger"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
         </div>
 
-        <!-- Fila inferior con gráficos y actividad -->
-        <div class="row g-4">
-            <!-- Distribución de contratos por tipo -->
-            <div class="col-lg-8">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-header bg-white border-0 pt-3">
-                        <h5 class="card-title fw-bold mb-0">Distribución de Contratos</h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="row text-center">
-                            <div class="col-4">
-                                <div class="mb-3">
-                                    <div class="d-flex justify-content-center">
-                                        <i class="bi bi-lightning-charge-fill fs-1 text-warning"></i>
-                                    </div>
-                                    <h4 class="fw-bold mt-2">@contratosEnergia</h4>
-                                    <p class="text-muted small mb-0">Energía</p>
-                                    <div class="progress mt-2" style="height: 8px;">
-                                        <div class="progress-bar bg-warning" role="progressbar" aria-label="Energía" aria-valuenow="@Porcentaje(contratosEnergia, totalContratos)" aria-valuemin="0" aria-valuemax="100" style="width: @Porcentaje(contratosEnergia, totalContratos)%"></div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-4">
-                                <div class="mb-3">
-                                    <div class="d-flex justify-content-center">
-                                        <i class="bi bi-telephone-fill fs-1 text-primary"></i>
-                                    </div>
-                                    <h4 class="fw-bold mt-2">@contratosTelefonia</h4>
-                                    <p class="text-muted small mb-0">Telefonía</p>
-                                    <div class="progress mt-2" style="height: 8px;">
-                                        <div class="progress-bar bg-primary" role="progressbar" aria-label="Telefonía" aria-valuenow="@Porcentaje(contratosTelefonia, totalContratos)" aria-valuemin="0" aria-valuemax="100" style="width: @Porcentaje(contratosTelefonia, totalContratos)%"></div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-4">
-                                <div class="mb-3">
-                                    <div class="d-flex justify-content-center">
-                                        <i class="bi bi-shield-fill-check fs-1 text-danger"></i>
-                                    </div>
-                                    <h4 class="fw-bold mt-2">@contratosAlarmas</h4>
-                                    <p class="text-muted small mb-0">Alarmas</p>
-                                    <div class="progress mt-2" style="height: 8px;">
-                                        <div class="progress-bar bg-danger" role="progressbar" aria-label="Alarmas" aria-valuenow="@Porcentaje(contratosAlarmas, totalContratos)" aria-valuemin="0" aria-valuemax="100" style="width: @Porcentaje(contratosAlarmas, totalContratos)%"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <hr class="my-4" />
-
-                        <div class="row">
-                                    <div class="col-12 col-md-6">
-                                <h6 class="text-muted mb-3">Actividad Reciente</h6>
-                                @if (actividadesRecientes.Any())
-                                {
-                                    @foreach (var actividad in actividadesRecientes)
-                                    {
-                                        <div class="d-flex align-items-center mb-3">
-                                            <div class="bg-@actividad.Color bg-opacity-10 rounded-circle p-2 me-3 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
-                                                <i class="bi bi-@actividad.Icono text-@actividad.Color"></i>
-                                            </div>
-                                            <div class="flex-grow-1">
-                                                <p class="mb-0 small">@actividad.Descripcion</p>
-                                                <small class="text-muted">@actividad.Tiempo</small>
-                                            </div>
-                                        </div>
-                                    }
-                                }
-                                else
-                                {
-                                    <p class="text-muted small text-center py-3">
-                                        <i class="bi bi-inbox"></i><br />
-                                        No hay actividad reciente
-                                    </p>
-                                }
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <h6 class="text-muted mb-3">Top Comercializadoras</h6>
-                                @if (topComercializadoras.Any())
-                                {
-                                    @foreach (var comercializadora in topComercializadoras)
-                                    {
-                                        <div class="mb-3">
-                                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                                <span class="small">@comercializadora.Nombre</span>
-                                                <span class="small fw-bold">@comercializadora.Contratos contratos</span>
-                                            </div>
-                                            <div class="progress" style="height: 6px;">
-                                                <div class="progress-bar bg-@comercializadora.Color" style="width: @comercializadora.Porcentaje%"></div>
-                                            </div>
-                                        </div>
-                                    }
-                                }
-                                else
-                                {
-                                    <p class="text-muted small text-center py-3">
-                                        <i class="bi bi-building"></i><br />
-                                        No hay datos de comercializadoras
-                                    </p>
-                                }
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tareas pendientes -->
-            <div class="col-lg-4">
-                <div class="card border-0 shadow-sm h-100">
-                    <div class="card-header bg-white border-0 pt-3">
-                        <h5 class="card-title fw-bold mb-0">Tareas Pendientes</h5>
-                    </div>
-                    <div class="card-body">
-                        @if (tareasPendientes.Any())
+        <section class="quick-strip" aria-label="Accesos rápidos">
+            @if (AuthService.EsAdminOBackoffice)
+            {
+                <a href="comparador/energia" class="quick">
+                    <span class="kpi-ico tone-blue"><LucideIcon Name="zap" /></span>
+                    <span class="kpi-text"><strong>Comparar tarifas</strong><small>Luz y gas</small></span>
+                    <LucideIcon Name="chevron-right" Class="kpi-go" />
+                </a>
+            }
+            @if (AuthService.PuedeVerClientes && !AuthService.EsProveedor)
+            {
+                <a href="clientes" class="quick">
+                    <span class="kpi-ico tone-blue"><LucideIcon Name="user-plus" /></span>
+                    <span class="kpi-text"><strong>Nuevo cliente</strong><small>Crear ficha</small></span>
+                    <LucideIcon Name="chevron-right" Class="kpi-go" />
+                </a>
+            }
+            @if (PuedeVerRenovaciones)
+            {
+                <a href="renovaciones" class="quick">
+                    <span class="kpi-ico tone-amber"><LucideIcon Name="repeat" /></span>
+                    <span class="kpi-text">
+                        <strong>Renovaciones</strong>
+                        @if (renovacionesPendientes > 0)
                         {
-                            @foreach (var tarea in tareasPendientes)
+                            <small class="quick-alerta">@renovacionesPendientes por renovar@(renovacionesVencidas > 0 ? $" · {renovacionesVencidas} {(renovacionesVencidas == 1 ? "vencida" : "vencidas")}" : string.Empty)</small>
+                        }
+                        else
+                        {
+                            <small>Sin renovaciones pendientes</small>
+                        }
+                    </span>
+                    <LucideIcon Name="chevron-right" Class="kpi-go" />
+                </a>
+            }
+            <a href="tareas" class="quick">
+                <span class="kpi-ico tone-teal"><LucideIcon Name="list-checks" /></span>
+                <span class="kpi-text">
+                    <strong>Tareas pendientes</strong>
+                    <small>@(totalTareasPendientes == 0 ? "Sin tareas pendientes" : $"{totalTareasPendientes} {(totalTareasPendientes == 1 ? "tarea" : "tareas")}")</small>
+                </span>
+                <LucideIcon Name="chevron-right" Class="kpi-go" />
+            </a>
+        </section>
+
+        @if (tareasPendientes.Any())
+        {
+            <section class="card pnl" aria-labelledby="home-tareas">
+                <div class="pnl-head">
+                    <h2 id="home-tareas">Tareas pendientes</h2>
+                    <a href="tareas" class="sec-link">Ver todas las tareas <LucideIcon Name="chevron-right" /></a>
+                </div>
+                <ul class="tar-list">
+                    @foreach (var tarea in tareasPendientes)
+                    {
+                        <li>
+                            <span class="tar-prio prio-@(tarea.Prioridad == "Alta" ? "alta" : tarea.Prioridad == "Media" ? "media" : "baja")" aria-hidden="true"></span>
+                            <div class="tar-texto">
+                                <strong>@tarea.Descripcion</strong>
+                                @if (!string.IsNullOrEmpty(tarea.NombreUsuarioAsignado))
+                                {
+                                    <small>@tarea.NombreUsuarioAsignado</small>
+                                }
+                            </div>
+                            <span class="badge @(tarea.Prioridad == "Alta" ? "bg-danger" : tarea.Prioridad == "Media" ? "bg-warning" : "bg-primary")">@tarea.Prioridad</span>
+                            @if (tarea.FechaVencimiento.HasValue)
                             {
-                                <div class="d-flex align-items-start mb-3 pb-3 border-bottom">
-                                    <i class="bi bi-circle-fill text-@(tarea.Prioridad == "Alta" ? "danger" : tarea.Prioridad == "Media" ? "warning" : "info") me-3 mt-1" aria-hidden="true"></i>
-                                    <div class="flex-grow-1">
-                                        <p class="mb-1 small fw-bold">@tarea.Descripcion</p>
-                                        @if (!string.IsNullOrEmpty(tarea.NombreUsuarioAsignado))
-                                        {
-                                            <small class="text-muted d-block mb-1">
-                                                <i class="bi bi-person"></i> @tarea.NombreUsuarioAsignado
-                                            </small>
-                                        }
-                                        <div class="d-flex align-items-center">
-                                            <span class="badge bg-@(tarea.Prioridad == "Alta" ? "danger" : tarea.Prioridad == "Media" ? "warning" : "info") bg-opacity-10 text-@(tarea.Prioridad == "Alta" ? "danger" : tarea.Prioridad == "Media" ? "warning" : "info") me-2">
-                                                @tarea.Prioridad
-                                            </span>
-                                            @if (tarea.FechaVencimiento.HasValue)
-                                            {
-                                                <small class="text-muted">
-                                                    <i class="bi bi-calendar-event"></i> @tarea.FechaVencimiento.Value.ToString("dd/MM/yyyy")
-                                                </small>
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
+                                <span class="tar-fecha">@tarea.FechaVencimiento.Value.ToString("dd/MM/yyyy")</span>
                             }
-                            <div class="text-center mt-3">
-                                <a href="/tareas" class="btn btn-sm btn-outline-primary">
-                                    Ver todas las tareas
-                                </a>
-                            </div>
-                        }
-                        else
-                        {
-                            <p class="text-muted small text-center py-5">
-                                <i class="bi bi-check-circle" style="font-size: 2rem;"></i><br />
-                                ¡Todo al día! No hay tareas pendientes
-                            </p>
-                        }
-                    </div>
-                </div>
-            </div>
-        </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
 
-        <!-- Mapa de Contratos por Provincia -->
-        <div class="row mt-4">
-            <div class="col-12">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-white border-0 pt-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <h5 class="card-title fw-bold mb-0">
-                                <i class="bi bi-geo-alt-fill me-2"></i>Mapa de Contratos por Provincia
-                            </h5>
-                            <div class="d-flex gap-3">
-                                <span class="badge bg-warning bg-opacity-10 text-warning">
-                                    <i class="bi bi-lightning-charge-fill me-1"></i>@contratosMapaEnergia Energía
-                                </span>
-                                <span class="badge bg-primary bg-opacity-10 text-primary">
-                                    <i class="bi bi-telephone-fill me-1"></i>@contratosMapaTelefonia Telefonía
-                                </span>
-                                <span class="badge bg-danger bg-opacity-10 text-danger">
-                                    <i class="bi bi-shield-fill-check me-1"></i>@contratosMapaAlarmas Alarmas
-                                </span>
-                            </div>
+        <section aria-labelledby="home-provincia">
+            <div class="sec-head">
+                <h2 id="home-provincia">Contratos por provincia</h2>
+                <div class="mod-pills" role="group" aria-label="Filtrar el mapa por modalidad">
+                    <button type="button" class="mod-chip @(modalidadMapa == "energia" ? "active" : string.Empty)" aria-pressed="@(modalidadMapa == "energia")" @onclick='() => SeleccionarModalidad("energia")'><LucideIcon Name="zap" /> <strong>@Numero(contratosMapaEnergia)</strong> Energía</button>
+                    <button type="button" class="mod-chip @(modalidadMapa == "telefonia" ? "active" : string.Empty)" aria-pressed="@(modalidadMapa == "telefonia")" @onclick='() => SeleccionarModalidad("telefonia")'><LucideIcon Name="phone" /> <strong>@Numero(contratosMapaTelefonia)</strong> Telefonía</button>
+                    <button type="button" class="mod-chip @(modalidadMapa == "alarma" ? "active" : string.Empty)" aria-pressed="@(modalidadMapa == "alarma")" @onclick='() => SeleccionarModalidad("alarma")'><LucideIcon Name="shield-check" /> <strong>@Numero(contratosMapaAlarmas)</strong> Alarmas</button>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(mapaError))
+            {
+                <div class="alert alert-warning" role="alert">@mapaError</div>
+            }
+
+            @if (porProvincia.Count == 0)
+            {
+                <div class="card pnl pnl-vacio-grande">
+                    <LucideIcon Name="map-pin" />
+                    <p>No hay contratos con ubicación registrada</p>
+                </div>
+            }
+            else
+            {
+                var ranking = Ranking();
+                var totalMapa = ranking.Sum(p => p.Total);
+                <div class="map-cols">
+                    <div class="card pnl map-card">
+                        <div class="map-head">
+                            <p class="map-resumen"><strong>@Numero(totalMapa)</strong> contratos <span class="map-sep" aria-hidden="true"></span> <strong>@ranking.Count</strong> provincias</p>
+                            <label class="visually-hidden" for="mapa-modalidad">Modalidad del mapa</label>
+                            <select id="mapa-modalidad" class="form-select form-select-sm map-select" value="@modalidadMapa" @onchange="CambiarModalidad">
+                                <option value="todas">Todas las modalidades</option>
+                                <option value="energia">Energía</option>
+                                <option value="telefonia">Telefonía</option>
+                                <option value="alarma">Alarmas</option>
+                            </select>
                         </div>
-                    </div>
-                    <div class="card-body">
-                                @if (!string.IsNullOrEmpty(mapaError))
-                                {
-                                    <div class="alert alert-warning" role="alert">@mapaError</div>
-                                }
-                                @if (contratosPorProvincia.Any())
-                        {
-                            <div class="row">
-                                <div class="col-md-9">
-                                    <!-- Mapa interactivo -->
-                                    <div id="mapaContratos" class="dashboard-map"></div>
-                                    <div class="mt-2">
-                                        <small class="text-muted">
-                                            <i class="bi bi-info-circle me-1"></i>
-                                            Haz clic en los puntos para ver el detalle de cada contrato.
-                                            <span class="ms-3"><span style="display:inline-block; width:10px; height:10px; background-color:#ffc107; border-radius:50%; border:1px solid white;"></span> Energía</span>
-                                            <span class="ms-2"><span style="display:inline-block; width:10px; height:10px; background-color:#0d6efd; border-radius:50%; border:1px solid white;"></span> Telefonía</span>
-                                            <span class="ms-2"><span style="display:inline-block; width:10px; height:10px; background-color:#dc3545; border-radius:50%; border:1px solid white;"></span> Alarmas</span>
-                                        </small>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <h6 class="text-muted mb-3">Top 5 Provincias</h6>
-                                    @foreach (var top in contratosPorProvincia.OrderByDescending(p => p.Total).Take(5))
-                                    {
-                                        <div class="mb-3">
-                                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                                <span class="small fw-bold">@top.Nombre</span>
-                                                <span class="small text-muted">@top.Total</span>
-                                            </div>
-                                            <div class="progress dashboard-province-progress" role="img" aria-label="@top.Nombre: @top.Energia Energía, @top.Telefonia Telefonía, @top.Alarmas Alarmas">
-                                                <div class="progress-bar bg-warning" style="width: @Porcentaje(top.Energia, top.Total)%" title="Energía: @top.Energia"></div>
-                                                <div class="progress-bar bg-primary" style="width: @Porcentaje(top.Telefonia, top.Total)%" title="Telefonía: @top.Telefonia"></div>
-                                                <div class="progress-bar bg-danger" style="width: @Porcentaje(top.Alarmas, top.Total)%" title="Alarmas: @top.Alarmas"></div>
-                                            </div>
-                                        </div>
-                                    }
-                                    
-                                    <hr class="my-3" />
-                                    
-                                    <div class="text-center">
-                                        <p class="text-muted small mb-2">Provincias con contratos</p>
-                                        <h3 class="fw-bold mb-0">@contratosPorProvincia.Count</h3>
-                                    </div>
-                                </div>
+                        <div class="map-stage" data-fullscreen-target>
+                            <div class="map-tools" role="group" aria-label="Controles del mapa">
+                                <button type="button" aria-label="Acercar" @onclick="() => CambiarZoom(0.5)" disabled="@(zoom >= 3)"><LucideIcon Name="plus" /></button>
+                                <button type="button" aria-label="Alejar" @onclick="() => CambiarZoom(-0.5)" disabled="@(zoom <= 1)"><LucideIcon Name="minus" /></button>
+                                <button type="button" aria-label="Restablecer vista" @onclick="() => zoom = 1"><LucideIcon Name="locate-fixed" /></button>
                             </div>
+                            <button type="button" class="map-full" data-voltia-action="pantalla-completa" aria-label="Pantalla completa"><LucideIcon Name="maximize" /></button>
+                            @{
+                                var etiquetas = Etiquetas(ranking.Take(5).ToList());
+                            }
+                            <svg class="map-svg" viewBox="0 0 @Mapa(MapaEspana.Ancho) @Mapa(MapaEspana.Alto)" role="group" aria-label="Mapa de contratos por provincia">
+                                <g transform="@TransformacionZoom()">
+                                    @foreach (var geometria in MapaEspana.Provincias)
+                                    {
+                                        var total = TotalProvincia(geometria.Codigo);
+                                        var clase = total <= 0 ? "prov-cero" : posicionTop.Contains(geometria.Codigo) ? "prov-top" : "prov-act";
+                                        var nombre = NombreProvincia(geometria.Codigo);
+                                        <path class="prov @clase" d="@geometria.Trazado" vector-effect="non-scaling-stroke"
+                                              tabindex="@(total > 0 ? 0 : -1)" role="@(total > 0 ? "button" : "img")"
+                                              aria-label="@nombre: @Numero(total) contratos"
+                                              @onclick="() => AbrirProvincia(geometria.Codigo)"
+                                              @onkeydown="args => TeclaProvincia(args, geometria.Codigo)">
+                                            <title>@nombre: @Numero(total) contratos</title>
+                                        </path>
+                                    }
+                                </g>
+                                <rect class="map-canarias" x="@Mapa(MapaEspana.Canarias.X)" y="@Mapa(MapaEspana.Canarias.Y)" width="@Mapa(MapaEspana.Canarias.Ancho)" height="@Mapa(MapaEspana.Canarias.Alto)" rx="6" />
+                                @if (zoom <= 1)
+                                {
+                                    @foreach (var etiqueta in etiquetas)
+                                    {
+                                        <g class="map-callout">
+                                            <line x1="@Mapa(etiqueta.PuntoX)" y1="@Mapa(etiqueta.PuntoY)" x2="@Mapa(etiqueta.AnclaX)" y2="@Mapa(etiqueta.AnclaY)" />
+                                            <circle cx="@Mapa(etiqueta.PuntoX)" cy="@Mapa(etiqueta.PuntoY)" r="4.5" />
+                                            <rect x="@Mapa(etiqueta.X)" y="@Mapa(etiqueta.Y)" width="@Mapa(etiqueta.Ancho)" height="26" rx="8" />
+                                            <text x="@Mapa(etiqueta.X + 10)" y="@Mapa(etiqueta.Y + 17.5)">@etiqueta.Nombre <tspan class="map-callout-num">@Numero(etiqueta.Total)</tspan></text>
+                                        </g>
+                                    }
+                                }
+                            </svg>
+                            <p class="map-fuente">CartoDB / Click That Hood</p>
+                        </div>
+                        <p class="map-pie">
+                            <LucideIcon Name="map-pin" /> Solo contratos con provincia.
+                            @if (contratosSinProvincia.Any())
+                            {
+                                <button type="button" class="btn btn-link btn-sm" @onclick='() => AbrirProvincia("sin")'>@Numero(contratosSinProvincia.Count) sin provincia <LucideIcon Name="chevron-right" /></button>
+                            }
+                        </p>
+                    </div>
+
+                    <div class="card pnl top-prov">
+                        <div class="pnl-head">
+                            <h2>Top 5 provincias</h2>
+                            <LucideIcon Name="map-pin" Class="pnl-ico" />
+                        </div>
+                        @if (ranking.Count == 0)
+                        {
+                            <p class="pnl-vacio">No hay contratos de esta modalidad con provincia.</p>
                         }
                         else
                         {
-                            <div class="text-center py-5">
-                                <i class="bi bi-geo-alt text-muted" style="font-size: 3rem;"></i>
-                                <p class="text-muted mt-3">No hay contratos con ubicación registrada</p>
+                            var maximo = Math.Max(1, ranking[0].Total);
+                            <ol class="prov-list">
+                                @foreach (var provincia in ranking.Take(5))
+                                {
+                                    <li>
+                                        <button type="button" class="prov-row" @onclick="() => AbrirProvincia(provincia.Codigo)">
+                                            <span class="prov-linea"><span>@provincia.Nombre</span><strong>@Numero(provincia.Total)</strong></span>
+                                            <span class="prov-barra" role="img" aria-label="@provincia.Nombre: @provincia.Total contratos"><span style="width: @((provincia.Total * 100d / maximo).ToString("0.##", CultureInfo.InvariantCulture))%"></span></span>
+                                        </button>
+                                    </li>
+                                }
+                            </ol>
+                            @if (ranking.Count > 5)
+                            {
+                                <p class="prov-otras"><span>Otras @(ranking.Count - 5) provincias</span><strong>@Numero(ranking.Skip(5).Sum(p => p.Total))</strong></p>
+                            }
+                            <div class="prov-concentra">
+                                @if (totalMapa > 0)
+                                {
+                                    var principales = ranking.Take(2).ToList();
+                                    <strong>@((principales.Sum(p => p.Total) * 100d / totalMapa).ToString("0.0", Es)) %</strong>
+                                    <span>de los contratos del mapa se concentran en @(string.Join(" y ", principales.Select(p => p.Nombre))).</span>
+                                }
+                            </div>
+                            <button type="button" class="btn btn-link btn-sm prov-todas" @onclick="() => mostrarTodasProvincias = true">Ver las @ranking.Count provincias <LucideIcon Name="chevron-right" /></button>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    </div>
+
+    @if (mostrarTodasProvincias)
+    {
+        var rankingCompleto = Ranking();
+        <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="titulo-todas-provincias">
+            <div class="modal-dialog modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="titulo-todas-provincias">Provincias con contratos · @NombreModalidad(modalidadMapa)</h5>
+                        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => mostrarTodasProvincias = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        <ol class="prov-list prov-list-completa">
+                            @foreach (var provincia in rankingCompleto)
+                            {
+                                <li>
+                                    <button type="button" class="prov-row" @onclick="() => AbrirProvincia(provincia.Codigo)">
+                                        <span class="prov-linea"><span>@provincia.Nombre</span><strong>@Numero(provincia.Total)</strong></span>
+                                        <span class="prov-barra" aria-hidden="true"><span style="width: @((provincia.Total * 100d / Math.Max(1, rankingCompleto[0].Total)).ToString("0.##", CultureInfo.InvariantCulture))%"></span></span>
+                                    </button>
+                                </li>
+                            }
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (provinciaAbierta != null)
+    {
+        var registros = ContratosDeProvincia(provinciaAbierta);
+        <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="titulo-registros-provincia">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="titulo-registros-provincia">@(provinciaAbierta == "sin" ? "Contratos sin provincia" : $"Contratos en {NombreProvincia(provinciaAbierta)}") <span class="badge bg-primary ms-2">@registros.Count</span></h5>
+                        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => provinciaAbierta = null"></button>
+                    </div>
+                    <div class="modal-body p-0">
+                        @if (registros.Count == 0)
+                        {
+                            <p class="pnl-vacio">No hay contratos de esta modalidad.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table align-middle mb-0">
+                                    <thead>
+                                        <tr><th>Cliente</th><th>Modalidad</th><th>Estado</th><th>Fecha</th><th class="text-end">Acciones</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var contrato in registros)
+                                        {
+                                            <tr>
+                                                <td><strong>@(contrato.NombreCliente ?? "Sin nombre")</strong><br /><small class="text-muted">#@contrato.Id @(contrato.LocalidadInstalacion)</small></td>
+                                                <td>@NombreModalidad(NormalizarTipo(contrato.Tipo))</td>
+                                                <td><span class="badge @EstadoContratoUi.Clase(contrato.Estado)">@(contrato.Estado ?? "Sin estado")</span></td>
+                                                <td>@(contrato.FechaCreacion?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                                <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" @onclick="() => IrAContrato(contrato)">Ver contrato</button></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
                             </div>
                         }
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    }
 }
 
 <PopupBienvenida MensajeActual="@mensajeActual" OnCerrar="@CerrarPopup" />
 
 @code {
+    private static readonly CultureInfo Es = new("es-ES");
+
+    private static readonly Dictionary<string, string> NombresProvincia = new()
+    {
+        ["01"] = "Álava", ["02"] = "Albacete", ["03"] = "Alicante", ["04"] = "Almería", ["05"] = "Ávila", ["06"] = "Badajoz",
+        ["07"] = "Baleares", ["08"] = "Barcelona", ["09"] = "Burgos", ["10"] = "Cáceres", ["11"] = "Cádiz", ["12"] = "Castellón",
+        ["13"] = "Ciudad Real", ["14"] = "Córdoba", ["15"] = "A Coruña", ["16"] = "Cuenca", ["17"] = "Girona", ["18"] = "Granada",
+        ["19"] = "Guadalajara", ["20"] = "Gipuzkoa", ["21"] = "Huelva", ["22"] = "Huesca", ["23"] = "Jaén", ["24"] = "León",
+        ["25"] = "Lleida", ["26"] = "La Rioja", ["27"] = "Lugo", ["28"] = "Madrid", ["29"] = "Málaga", ["30"] = "Murcia",
+        ["31"] = "Navarra", ["32"] = "Ourense", ["33"] = "Asturias", ["34"] = "Palencia", ["35"] = "Las Palmas", ["36"] = "Pontevedra",
+        ["37"] = "Salamanca", ["38"] = "Santa Cruz de Tenerife", ["39"] = "Cantabria", ["40"] = "Segovia", ["41"] = "Sevilla",
+        ["42"] = "Soria", ["43"] = "Tarragona", ["44"] = "Teruel", ["45"] = "Toledo", ["46"] = "Valencia", ["47"] = "Valladolid",
+        ["48"] = "Bizkaia", ["49"] = "Zamora", ["50"] = "Zaragoza", ["51"] = "Ceuta", ["52"] = "Melilla"
+    };
+
     private bool cargandoSesion = true;
     private bool cargandoDashboard = true;
     private MensajeBienvenida? mensajeActual;
@@ -414,12 +551,29 @@ else if (AuthService.EstaAutenticado)
     private int contratosMapaEnergia = 0;
     private int contratosMapaTelefonia = 0;
     private int contratosMapaAlarmas = 0;
-    private List<ProvinciaContrato> contratosPorProvincia = new();
-    private List<Contrato> contratosParaMapa = new();
+    private readonly Dictionary<string, ProvinciaContrato> porProvincia = new();
+    private List<Contrato> contratosConProvincia = new();
+    private List<Contrato> contratosSinProvincia = new();
+    private string modalidadMapa = "todas";
+    private double zoom = 1;
+    private string? provinciaAbierta;
+    private bool mostrarTodasProvincias;
+    private HashSet<string> posicionTop = new();
 
-    private List<Actividad> actividadesRecientes = new();
-    private List<Comercializadora> topComercializadoras = new();
+    private List<Contrato> contratosRecientes = new();
+    private List<Contrato> contratosDashboard = new();
+    private RenovacionesConfiguracion configuracionRenovaciones = new();
+    private string modalidadCartera = "";
+    private int mesesGrafico = 3;
+    private static readonly string[] ModalidadesDashboard = ["energia", "telefonia", "alarma"];
     private List<TareaPendiente> tareasPendientes = new();
+    private int totalTareasPendientes;
+    private int renovacionesPendientes;
+    private int renovacionesVencidas;
+
+    private string FechaHoy => DateTime.Now.ToString("d 'de' MMMM 'de' yyyy", Es);
+    private string RutaContratos => "/contratos";
+    private bool PuedeVerRenovaciones => AuthService.EstaAutenticado && AuthService.EmpresaId > 0 && AuthService.PuedeVerContratos && (AuthService.EsAdminOBackoffice || AuthService.EsUsuario);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -433,14 +587,27 @@ else if (AuthService.EstaAutenticado)
             else
             {
                 await CargarDatosDashboard();
+                await CargarRenovacionesAsync();
                 await CargarMensajeBienvenida();
                 cargandoSesion = false;
                 cargandoDashboard = false;
                 StateHasChanged();
-                
-                // Renderizar mapa después de cargar los datos
-                await RenderizarMapa();
             }
+        }
+    }
+
+    private async Task CargarRenovacionesAsync()
+    {
+        if (!PuedeVerRenovaciones) return;
+        try
+        {
+            var aviso = await RenovacionesService.ObtenerNotificacionAsync();
+            renovacionesPendientes = aviso?.Pendientes ?? 0;
+            renovacionesVencidas = aviso?.Vencidos ?? 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[HOME] No se pudo cargar el aviso de renovaciones: {ex.Message}");
         }
     }
 
@@ -486,7 +653,6 @@ else if (AuthService.EstaAutenticado)
         {
             var rol = AuthService.UsuarioActual?.Rol;
             var usuarioId = AuthService.UsuarioActual?.Id;
-            var nombreUsuario = AuthService.UsuarioActual?.NombreUsuario;
 
             // Cargar clientes
             List<Cliente> clientes;
@@ -506,7 +672,12 @@ else if (AuthService.EstaAutenticado)
             totalClientes = clientes.Count;
 
             // Cargar todos los contratos con filtrado por rol
-            var contratos = await ContratoService.ObtenerTodosPorTipoAsync("", rol, nombreUsuario, usuarioId);
+            var contratos = new List<Contrato>();
+            if (AuthService.PuedeVerContratos)
+            {
+                (contratos, configuracionRenovaciones) = await DashboardContratos.ObtenerAsync();
+            }
+            contratosDashboard = contratos;
 
             contratosActivos = contratos.Count(c => c.Estado == "Activo" || c.Estado == "Act/Facturable");
             totalContratos = contratos.Count;
@@ -514,71 +685,38 @@ else if (AuthService.EstaAutenticado)
             contratosTelefonia = contratos.Count(c => c.Tipo == "telefonia");
             contratosAlarmas = contratos.Count(c => c.Tipo == "alarma");
             contratosPendientes = contratos.Count(c => c.Estado == "Pte Carga");
-            
+
             // Calcular comisión total (solo contratos Act/Facturable)
             comisionTotal = contratos
                 .Where(c => c.Comision.HasValue && c.Estado == "Act/Facturable")
                 .Sum(c => c.Comision.Value);
 
             // Procesar contratos por provincia basándose en el código postal
-            var contratosConCP = contratos.Where(c => !string.IsNullOrEmpty(c.CodigoPostalInstalacion)).ToList();
-            
-            // Guardar contratos para el mapa
-            contratosParaMapa = contratosConCP;
-            
-            contratosPorProvincia = contratosConCP
-                .GroupBy(c => new { 
-                    CP = c.CodigoPostalInstalacion!.Substring(0, Math.Min(2, c.CodigoPostalInstalacion!.Length)),
-                    Provincia = ObtenerProvinciaPorCP(c.CodigoPostalInstalacion!)
-                })
-                .Select(g => new ProvinciaContrato
+            contratosConProvincia = contratos.Where(c => CodigoProvincia(c) != null).ToList();
+            contratosSinProvincia = contratos.Where(c => CodigoProvincia(c) == null).ToList();
+
+            porProvincia.Clear();
+            foreach (var grupo in contratosConProvincia.GroupBy(c => CodigoProvincia(c)!))
+            {
+                porProvincia[grupo.Key] = new ProvinciaContrato
                 {
-                    CodigoPostal = g.Key.CP,
-                    Nombre = g.Key.Provincia,
-                    Energia = g.Count(c => c.Tipo == "energia"),
-                    Telefonia = g.Count(c => c.Tipo == "telefonia"),
-                    Alarmas = g.Count(c => c.Tipo == "alarma"),
-                    Total = g.Count()
-                })
-                .ToList();
+                    Codigo = grupo.Key,
+                    Nombre = NombreProvincia(grupo.Key),
+                    Energia = grupo.Count(c => c.Tipo == "energia"),
+                    Telefonia = grupo.Count(c => c.Tipo == "telefonia"),
+                    Alarmas = grupo.Count(c => c.Tipo == "alarma"),
+                };
+            }
 
-            contratosMapaEnergia = contratosPorProvincia.Sum(p => p.Energia);
-            contratosMapaTelefonia = contratosPorProvincia.Sum(p => p.Telefonia);
-            contratosMapaAlarmas = contratosPorProvincia.Sum(p => p.Alarmas);
+            contratosMapaEnergia = porProvincia.Values.Sum(p => p.Energia);
+            contratosMapaTelefonia = porProvincia.Values.Sum(p => p.Telefonia);
+            contratosMapaAlarmas = porProvincia.Values.Sum(p => p.Alarmas);
+            ActualizarPosicionTop();
 
-            // Cargar actividades recientes (últimos 5 contratos)
-            actividadesRecientes = contratos
+            // Contratos recientes (últimos 4)
+            contratosRecientes = contratos
                 .OrderByDescending(c => c.FechaCreacion ?? DateTime.MinValue)
-                .Take(5)
-                .Select(c => new Actividad
-                {
-                    Descripcion = $"Contrato {c.Tipo} - {c.NombreCliente}",
-                    Tiempo = ObtenerTiempoTranscurrido(c.FechaCreacion),
-                    Icono = c.Tipo == "energia" ? "lightning-charge-fill" : c.Tipo == "telefonia" ? "telephone-fill" : "shield-check",
-                    Color = c.Tipo == "energia" ? "warning" : c.Tipo == "telefonia" ? "primary" : "danger"
-                })
-                .ToList();
-
-            // Top comercializadoras (solo para energía)
-            var contratosEnergiaPorCom = contratos
-                .Where(c => c.Tipo == "energia" && !string.IsNullOrEmpty(c.EnComercializadora))
-                .GroupBy(c => c.EnComercializadora)
-                .Select(g => new { Comercializadora = g.Key!, Cantidad = g.Count() })
-                .OrderByDescending(x => x.Cantidad)
                 .Take(4)
-                .ToList();
-
-            var maxContratos = contratosEnergiaPorCom.FirstOrDefault()?.Cantidad ?? 1;
-            var colores = new[] { "primary", "success", "info", "warning" };
-
-            topComercializadoras = contratosEnergiaPorCom
-                .Select((c, index) => new Comercializadora
-                {
-                    Nombre = c.Comercializadora,
-                    Contratos = c.Cantidad,
-                    Porcentaje = (c.Cantidad * 100) / maxContratos,
-                    Color = colores[index % colores.Length]
-                })
                 .ToList();
 
             // Tareas pendientes reales (solo activas, ordenadas por prioridad y fecha de vencimiento)
@@ -590,6 +728,8 @@ else if (AuthService.EstaAutenticado)
             {
                 tareasPendientes = await TareaService.ObtenerTodasAsync(usuarioId.Value, "Activa");
             }
+
+            totalTareasPendientes = tareasPendientes.Count;
 
             // Ordenar tareas: primero por prioridad (Alta, Media, Baja), luego por fecha de vencimiento
             tareasPendientes = tareasPendientes
@@ -611,176 +751,199 @@ else if (AuthService.EstaAutenticado)
         }
     }
 
-    private static int Porcentaje(int cantidad, int total) =>
-        total > 0 ? (int)Math.Round(cantidad * 100d / total) : 0;
+    // ---------- Presentación ----------
+    private static string Listado(string? modalidad = null, string? estado = null, string? compania = null,
+        string? grupo = null, DateTime? desde = null, DateTime? hasta = null) =>
+        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/contratos", new Dictionary<string, string?>
+        {
+            ["modalidad"] = modalidad, ["estado"] = estado, ["compania"] = compania, ["grupo"] = grupo,
+            ["desde"] = desde?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["hasta"] = hasta?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        });
 
-    private string ObtenerTiempoTranscurrido(DateTime? fecha)
+    private static readonly string[] OrdenEstados =
+        ["Pte RGPD", "Pte Carga", "Pte Firma", "Solicitado", "En incidencia", "Pte Documentación", "Pte Validación",
+         "En curso", "En tramitación", "En activación", "Activo", "Act/Facturable", "En liquidación", "Liquidado", "Baja", "Cancelado", "Scoring", "Retrocomision"];
+
+    private static int OrdenEstado(string estado)
     {
-        if (!fecha.HasValue) return "Fecha desconocida";
-
-        var diferencia = DateTime.Now - fecha.Value;
-
-        if (diferencia.TotalMinutes < 60)
-            return $"Hace {(int)diferencia.TotalMinutes} min";
-        if (diferencia.TotalHours < 24)
-            return $"Hace {(int)diferencia.TotalHours}h";
-        if (diferencia.TotalDays < 30)
-            return $"Hace {(int)diferencia.TotalDays}d";
-        
-        return fecha.Value.ToString("dd/MM/yyyy");
+        var indice = Array.FindIndex(OrdenEstados, e => string.Equals(e, estado, StringComparison.OrdinalIgnoreCase));
+        return indice >= 0 ? indice : OrdenEstados.Length;
     }
 
-    private string ObtenerColorRol() => AuthService.UsuarioActual?.Rol switch
+    private static (string Icono, string Color) PresentacionEstado(string estado) => estado.ToLowerInvariant() switch
     {
-        "Administrador" => "danger",
-        "Gestor" => "warning",
-        "Proveedor" or "Comercializadora" => "info",
-        "Colaborador" => "secondary",
-        _ => "secondary"
+        "pte carga" => ("cloud-upload", "#b37b00"),
+        "pte firma" => ("pencil", "#d98913"),
+        "en incidencia" => ("triangle-alert", "#dc4f2c"),
+        "en activación" => ("refresh-cw", "#7852ce"),
+        "activo" or "act/facturable" => ("circle-check", "#2770dc"),
+        "baja" or "cancelado" or "scoring" => ("x", "#ac4854"),
+        "liquidado" or "en liquidación" => ("circle-dollar-sign", "#197a55"),
+        _ => ("file-text", "#68738c")
     };
 
-    private string ObtenerProvinciaPorCP(string codigoPostal)
-    {
-        if (string.IsNullOrEmpty(codigoPostal) || codigoPostal.Length < 2)
-            return "Desconocida";
+    private static string Numero(int valor) => valor.ToString("N0", Es);
 
-        var prefijo = codigoPostal.Substring(0, 2);
-        
-        return prefijo switch
+    private static string Mapa(double valor) => valor.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Porcentaje(int cantidad, int total) =>
+        (total > 0 ? cantidad * 100d / total : 0d).ToString("0.0", Es) + " %";
+
+    private static string NormalizarTipo(string? tipo) => tipo switch
+    {
+        "telefonia" => "telefonia",
+        "alarma" => "alarma",
+        _ => "energia"
+    };
+
+    private static string NombreModalidad(string modalidad) => modalidad switch
+    {
+        "energia" => "Energía",
+        "telefonia" => "Telefonía",
+        "alarma" => "Alarmas",
+        _ => "Todas las modalidades"
+    };
+
+    private static string IconoTipo(string? tipo) => NormalizarTipo(tipo) switch
+    {
+        "telefonia" => "phone",
+        "alarma" => "shield-check",
+        _ => "zap"
+    };
+
+    private static string ClaseTipo(string? tipo) => NormalizarTipo(tipo) switch
+    {
+        "telefonia" => "tone-teal",
+        "alarma" => "tone-blue",
+        _ => "tone-orange"
+    };
+
+    private static string ProveedorContrato(Contrato contrato) => NormalizarTipo(contrato.Tipo) switch
+    {
+        "telefonia" => contrato.OperadoraTel ?? string.Empty,
+        "alarma" => contrato.EmpresaAlarma ?? string.Empty,
+        _ => contrato.EnComercializadora ?? string.Empty
+    };
+
+    private Task IrAContrato(Contrato contrato)
+    {
+        var ruta = NormalizarTipo(contrato.Tipo) switch { "telefonia" => "telefonia", "alarma" => "alarmas", _ => "energia" };
+        Navigation.NavigateTo($"/contratos/{ruta}?id={contrato.Id}", true);
+        return Task.CompletedTask;
+    }
+
+    // ---------- Mapa por provincia ----------
+    private static string? CodigoProvincia(Contrato contrato)
+    {
+        var cp = contrato.CodigoPostalInstalacion?.Trim();
+        if (string.IsNullOrEmpty(cp) || cp.Length < 2) return null;
+        var prefijo = cp[..2];
+        return NombresProvincia.ContainsKey(prefijo) ? prefijo : null;
+    }
+
+    private static string NombreProvincia(string codigo) =>
+        NombresProvincia.TryGetValue(codigo, out var nombre) ? nombre : "Sin provincia";
+
+    private int TotalProvincia(string codigo)
+    {
+        if (!porProvincia.TryGetValue(codigo, out var provincia)) return 0;
+        return modalidadMapa switch
         {
-            "01" => "Álava",
-            "02" => "Albacete",
-            "03" => "Alicante",
-            "04" => "Almería",
-            "05" => "Ávila",
-            "06" => "Badajoz",
-            "07" => "Baleares",
-            "08" => "Barcelona",
-            "09" => "Burgos",
-            "10" => "Cáceres",
-            "11" => "Cádiz",
-            "12" => "Castellón",
-            "13" => "Ciudad Real",
-            "14" => "Córdoba",
-            "15" => "A Coruña",
-            "16" => "Cuenca",
-            "17" => "Girona",
-            "18" => "Granada",
-            "19" => "Guadalajara",
-            "20" => "Gipuzkoa",
-            "21" => "Huelva",
-            "22" => "Huesca",
-            "23" => "Jaén",
-            "24" => "León",
-            "25" => "Lleida",
-            "26" => "La Rioja",
-            "27" => "Lugo",
-            "28" => "Madrid",
-            "29" => "Málaga",
-            "30" => "Murcia",
-            "31" => "Navarra",
-            "32" => "Ourense",
-            "33" => "Asturias",
-            "34" => "Palencia",
-            "35" => "Las Palmas",
-            "36" => "Pontevedra",
-            "37" => "Salamanca",
-            "38" => "Santa Cruz de Tenerife",
-            "39" => "Cantabria",
-            "40" => "Segovia",
-            "41" => "Sevilla",
-            "42" => "Soria",
-            "43" => "Tarragona",
-            "44" => "Teruel",
-            "45" => "Toledo",
-            "46" => "Valencia",
-            "47" => "Valladolid",
-            "48" => "Bizkaia",
-            "49" => "Zamora",
-            "50" => "Zaragoza",
-            "51" => "Ceuta",
-            "52" => "Melilla",
-            _ => $"CP-{prefijo}"
+            "energia" => provincia.Energia,
+            "telefonia" => provincia.Telefonia,
+            "alarma" => provincia.Alarmas,
+            _ => provincia.Energia + provincia.Telefonia + provincia.Alarmas
         };
     }
 
-    private async Task RenderizarMapa()
+    private List<ProvinciaRanking> Ranking() => porProvincia.Keys
+        .Select(codigo => new ProvinciaRanking(codigo, NombreProvincia(codigo), TotalProvincia(codigo)))
+        .Where(provincia => provincia.Total > 0)
+        .OrderByDescending(provincia => provincia.Total)
+        .ThenBy(provincia => provincia.Nombre, StringComparer.Create(Es, true))
+        .ToList();
+
+    private void ActualizarPosicionTop() => posicionTop = Ranking().Take(5).Select(p => p.Codigo).ToHashSet();
+
+    private void SeleccionarModalidad(string modalidad)
     {
-        mapaError = null;
-        try
-        {
-            Console.WriteLine($"[MAPA] Total contratos para mapa: {contratosParaMapa.Count}");
-            
-            if (contratosParaMapa.Any())
-            {
-                // Inicializar el mapa
-                await JSRuntime.InvokeVoidAsync("mapaContratos.inicializar", "mapaContratos");
-                
-                // Preparar datos de contratos individuales para JavaScript
-                var contratosParaJS = contratosParaMapa.Select(c => new
-                {
-                    id = c.Id,
-                    tipo = c.Tipo,
-                    cliente = c.NombreCliente ?? "Sin nombre",
-                    direccion = c.DireccionInstalacionAlarma ?? "",
-                    codigoPostal = c.CodigoPostalInstalacion ?? "",
-                    localidad = c.LocalidadInstalacion ?? "",
-                    provincia = c.ProvinciaInstalacion ?? "",
-                    estado = c.Estado ?? "Sin estado",
-                    fecha = c.FechaCreacion?.ToString("dd/MM/yyyy") ?? "Sin fecha"
-                }).ToList();
-                
-                Console.WriteLine($"[MAPA] Contratos preparados para JS: {contratosParaJS.Count}");
-                foreach(var c in contratosParaJS)
-                {
-                    Console.WriteLine($"[MAPA] - {c.tipo} | Dirección: {c.direccion} | CP: {c.codigoPostal} | Localidad: {c.localidad} | Provincia: {c.provincia} | Cliente: {c.cliente}");
-                }
-                
-                await JSRuntime.InvokeVoidAsync("mapaContratos.agregarMarcadoresIndividuales", contratosParaJS);
-            }
-            else
-            {
-                Console.WriteLine($"[MAPA] No hay contratos para mostrar en el mapa");
-            }
-        }
-        catch (Exception ex)
-        {
-            mapaError = "No se pudo cargar el mapa. El resto del dashboard sigue disponible.";
-            Console.WriteLine($"Error al renderizar mapa: {ex.Message}");
-            Console.WriteLine($"Stack trace: {ex.StackTrace}");
-            await InvokeAsync(StateHasChanged);
-        }
+        modalidadMapa = modalidadMapa == modalidad ? "todas" : modalidad;
+        zoom = 1;
+        ActualizarPosicionTop();
     }
 
-    // Clases auxiliares para visualización
-    private class Actividad
+    private void CambiarModalidad(ChangeEventArgs args)
     {
-        public string Descripcion { get; set; } = "";
-        public string Tiempo { get; set; } = "";
-        public string Icono { get; set; } = "";
-        public string Color { get; set; } = "";
+        modalidadMapa = args.Value?.ToString() is "energia" or "telefonia" or "alarma" ? args.Value!.ToString()! : "todas";
+        zoom = 1;
+        ActualizarPosicionTop();
     }
 
-    private class Comercializadora
+    private void CambiarZoom(double incremento) => zoom = Math.Clamp(zoom + incremento, 1, 3);
+
+    private string TransformacionZoom()
     {
-        public string Nombre { get; set; } = "";
-        public int Contratos { get; set; }
-        public int Porcentaje { get; set; }
-        public string Color { get; set; } = "";
+        var centroX = MapaEspana.Ancho / 2;
+        var centroY = MapaEspana.Alto / 2;
+        return $"translate({Mapa(centroX * (1 - zoom))} {Mapa(centroY * (1 - zoom))}) scale({Mapa(zoom)})";
     }
+
+    private void AbrirProvincia(string codigo)
+    {
+        if (codigo != "sin" && TotalProvincia(codigo) <= 0) return;
+        mostrarTodasProvincias = false;
+        provinciaAbierta = codigo;
+    }
+
+    private void TeclaProvincia(KeyboardEventArgs args, string codigo)
+    {
+        if (args.Key is "Enter" or " ") AbrirProvincia(codigo);
+    }
+
+    private List<Contrato> ContratosDeProvincia(string codigo)
+    {
+        var origen = codigo == "sin"
+            ? contratosSinProvincia
+            : contratosConProvincia.Where(c => CodigoProvincia(c) == codigo).ToList();
+        return origen
+            .Where(c => modalidadMapa == "todas" || NormalizarTipo(c.Tipo) == modalidadMapa)
+            .OrderByDescending(c => c.FechaCreacion ?? DateTime.MinValue)
+            .ToList();
+    }
+
+    private List<EtiquetaMapa> Etiquetas(List<ProvinciaRanking> principales)
+    {
+        var geometrias = MapaEspana.Provincias.ToDictionary(g => g.Codigo);
+        var colocadas = new List<EtiquetaMapa>();
+        var ultimoPorLado = new Dictionary<bool, double>();
+        foreach (var provincia in principales.Where(p => geometrias.ContainsKey(p.Codigo)).OrderBy(p => geometrias[p.Codigo].CentroY))
+        {
+            var geometria = geometrias[provincia.Codigo];
+            var texto = $"{provincia.Nombre} {provincia.Total}";
+            var ancho = texto.Length * 7.4 + 22;
+            var izquierda = geometria.CentroX < MapaEspana.Ancho * 0.5;
+            var x = izquierda
+                ? Math.Max(6, geometria.CentroX - 60 - ancho)
+                : Math.Min(MapaEspana.Ancho - ancho - 6, geometria.CentroX + 56);
+            var y = geometria.CentroY - 13;
+            if (ultimoPorLado.TryGetValue(izquierda, out var previo)) y = Math.Max(y, previo + 34);
+            ultimoPorLado[izquierda] = y;
+            colocadas.Add(new EtiquetaMapa(provincia.Nombre, provincia.Total, geometria.CentroX, geometria.CentroY, x, y, ancho, izquierda ? x + ancho : x, y + 13));
+        }
+        return colocadas;
+    }
+
+    private sealed record ProvinciaRanking(string Codigo, string Nombre, int Total);
+
+    private sealed record EtiquetaMapa(string Nombre, int Total, double PuntoX, double PuntoY, double X, double Y, double Ancho, double AnclaX, double AnclaY);
 
     private class ProvinciaContrato
     {
-        public string CodigoPostal { get; set; } = "";
+        public string Codigo { get; set; } = "";
         public string Nombre { get; set; } = "";
         public int Energia { get; set; }
         public int Telefonia { get; set; }
         public int Alarmas { get; set; }
-        public int Total { get; set; }
     }
 }
-
-
-
-
-

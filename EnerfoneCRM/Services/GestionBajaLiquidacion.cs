@@ -44,7 +44,7 @@ internal static class GestionBajaLiquidacion
         }
 
         var tarifas = liquidaciones.Any(l => l.Estado == "Liquidada")
-            ? await ObtenerTarifasAsync(context, original)
+            ? await ObtenerTarifasAsync(context, actualizado)
             : new List<TarifaBaja>();
         if (tarifas.Any(t => t.Dias > 0) && !original.FechaActivo.HasValue)
             throw new BajaLiquidacionException("Falta la fecha de activación necesaria para calcular la penalización de la baja.");

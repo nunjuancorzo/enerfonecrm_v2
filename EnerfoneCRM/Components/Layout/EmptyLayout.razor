@@ -1,27 +1,5 @@
 @inherits LayoutComponentBase
-@using EnerfoneCRM.Services
-@inject ConfiguracionService ConfiguracionService
-@inject AparienciaService AparienciaService
 
-<div class="app-empty-shell">
+<div class="app-empty-shell" data-theme="voltia">
 	@Body
 </div>
-
-@code {
-	protected override async Task OnInitializedAsync()
-	{
-		try
-		{
-			var configuracion = await ConfiguracionService.ObtenerConfiguracionAsync();
-			AparienciaService.Aplicar(
-				configuracion?.TemaVisual,
-				configuracion?.TemaColorAcento,
-				configuracion?.TemaColorBarra,
-				configuracion?.TemaColorFondo);
-		}
-		catch
-		{
-			AparienciaService.Aplicar(AparienciaService.PaletaPredeterminada);
-		}
-	}
-}

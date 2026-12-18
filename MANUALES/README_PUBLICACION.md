@@ -139,6 +139,13 @@ O desde IIS Manager:
 
 Antes de publicar, ejecuta en cada BD:
 
+Para la versión 18122026, ejecuta también
+[`CrearAvisosContratosLeidos.sql`](../EnerfoneCRM/Data/CrearAvisosContratosLeidos.sql)
+antes de iniciar la aplicación. La publicación lo incluye en
+`publicado/Data/CrearAvisosContratosLeidos.sql`. Crea la tabla que conserva
+las notificaciones leídas por empresa y usuario; se puede volver a ejecutar
+y no modifica los contratos. No se ejecuta automáticamente al publicar.
+
 Para los campos editables de activación y baja, ejecuta primero
 [`MigrarFechaBajaContrato.sql`](../EnerfoneCRM/Data/MigrarFechaBajaContrato.sql)
 en cada base de datos utilizada por la app. El script añade `contratos.fecha_baja`

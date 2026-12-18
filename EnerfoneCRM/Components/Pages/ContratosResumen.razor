@@ -1,0 +1,145 @@
+@page "/contratos"
+@layout Layout.MainLayout
+@using EnerfoneCRM.Models
+@using EnerfoneCRM.Services
+@using EnerfoneCRM.Components.Shared
+@inject AuthService AuthService
+@inject DashboardContratosService DashboardContratos
+@inject NavigationManager Navigation
+@rendermode InteractiveServer
+
+<PageTitle>Contratos · Voltia Solutions</PageTitle>
+
+<header class="pg-head">
+    <div><h1 class="pg-title">Contratos</h1><p class="pg-sub">Consulta de contratos del resumen comercial</p></div>
+    <a class="btn btn-outline-secondary" href="/home"><LucideIcon Name="arrow-left" /> Volver al dashboard</a>
+</header>
+
+@if (cargando)
+{
+    <p role="status">Cargando contratos...</p>
+}
+else if (error != null)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (AuthService.PuedeVerContratos)
+{
+    <section class="card pnl mb-3" aria-label="Filtros de contratos">
+        <div class="row g-3">
+            <div class="col-sm-6 col-lg-3">
+                <label for="resumen-modalidad" class="form-label">Modalidad</label>
+                <select id="resumen-modalidad" class="form-select" value="@Modalidad" @onchange='e => CambiarFiltro("modalidad", e.Value?.ToString())'>
+                    <option value="">Todas</option><option value="energia">Energía</option><option value="telefonia">Telefonía</option><option value="alarma">Alarmas</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label for="resumen-estado" class="form-label">Estado</label>
+                <select id="resumen-estado" class="form-select" value="@(Estado ?? "*")" @onchange='e => CambiarFiltro("estado", e.Value?.ToString() == "*" ? null : e.Value?.ToString())'>
+                    <option value="*">Todos</option>
+                    @foreach (var estado in contratos.Select(c => c.Estado ?? "").Distinct().OrderBy(e => e))
+                    {
+                        <option value="@estado">@(estado.Length == 0 ? "Sin estado" : estado)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label for="resumen-compania" class="form-label">Compañía</label>
+                <select id="resumen-compania" class="form-select" value="@(Compania ?? "")" @onchange='e => CambiarFiltro("compania", string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value.ToString())'>
+                    <option value="">Todas</option>
+                    @foreach (var compania in contratos.Select(DashboardContratosService.Compania).Distinct().OrderBy(c => c))
+                    {
+                        <option value="@compania">@compania</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label for="resumen-buscar" class="form-label">Buscar cliente o contrato</label>
+                <input id="resumen-buscar" class="form-control" @bind="buscar" @bind:event="oninput" @bind:after="PrimeraPagina" />
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-3 flex-wrap mt-3">
+            @if (Grupo != null) { <span class="badge bg-primary">@(Grupo == "caducados" ? "Caducados · Renovaciones" : "Activos")</span> }
+            @if (Desde.HasValue || Hasta.HasValue) { <span>Creación: @(Desde?.ToString("dd/MM/yyyy") ?? "—") – @(Hasta?.ToString("dd/MM/yyyy") ?? "—")</span> }
+            <a href="/contratos" class="sec-link">Limpiar filtros</a>
+        </div>
+    </section>
+    var filas = Filtrados();
+    var paginas = Math.Max(1, (int)Math.Ceiling(filas.Count / 25d));
+    <section class="card pnl" aria-label="Listado de contratos">
+        <div class="pnl-head"><h2>@filas.Count contratos</h2></div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Contrato</th><th>Cliente</th><th>Modalidad</th><th>Compañía</th><th>Estado</th><th>Creación</th><th>Acciones</th></tr></thead>
+                <tbody>
+                    @foreach (var contrato in filas.Skip((pagina - 1) * 25).Take(25))
+                    {
+                        <tr @key="contrato.Id">
+                            <td>#@contrato.Id</td><td>@contrato.NombreCliente</td>
+                            <td>@(contrato.Tipo == "telefonia" ? "Telefonía" : contrato.Tipo == "alarma" ? "Alarmas" : "Energía")</td>
+                            <td>@DashboardContratosService.Compania(contrato)</td>
+                            <td><span class="badge @EstadoContratoUi.Clase(contrato.Estado)">@contrato.Estado</span></td>
+                            <td>@contrato.FechaCreacion?.ToString("dd/MM/yyyy")</td>
+                            <td><a class="btn btn-sm btn-outline-secondary" href="@RutaFicha(contrato)">Ver contrato</a></td>
+                        </tr>
+                    }
+                    @if (filas.Count == 0) { <tr><td colspan="7" class="text-center">No hay contratos con estos filtros.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        <nav class="d-flex align-items-center justify-content-end gap-3 mt-3" aria-label="Paginación">
+            <button type="button" class="btn btn-outline-secondary" disabled="@(pagina <= 1)" @onclick="() => pagina--">Anterior</button>
+            <span aria-live="polite">@pagina de @paginas</span>
+            <button type="button" class="btn btn-outline-secondary" disabled="@(pagina >= paginas)" @onclick="() => pagina++">Siguiente</button>
+        </nav>
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "modalidad")] public string? Modalidad { get; set; }
+    [SupplyParameterFromQuery(Name = "estado")] public string? Estado { get; set; }
+    [SupplyParameterFromQuery(Name = "compania")] public string? Compania { get; set; }
+    [SupplyParameterFromQuery(Name = "grupo")] public string? Grupo { get; set; }
+    [SupplyParameterFromQuery(Name = "desde")] public DateTime? Desde { get; set; }
+    [SupplyParameterFromQuery(Name = "hasta")] public DateTime? Hasta { get; set; }
+    private List<Contrato> contratos = new();
+    private RenovacionesConfiguracion configuracion = new();
+    private bool cargando = true;
+    private string? error;
+    private string buscar = "";
+    private int pagina = 1;
+
+    protected override void OnParametersSet() => PrimeraPagina();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            await AuthService.CargarSesionAsync();
+            if (!AuthService.EstaAutenticado) { Navigation.NavigateTo("/login"); return; }
+            (contratos, configuracion) = await DashboardContratos.ObtenerAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[ContratosResumen] No se pudieron cargar los contratos: {ex}");
+            error = "No se pudieron cargar los contratos. Comprueba tus permisos y vuelve a intentarlo.";
+        }
+        finally
+        {
+            cargando = false;
+            StateHasChanged();
+        }
+    }
+
+    private List<Contrato> Filtrados() => DashboardContratosService.Filtrar(contratos, configuracion, DateTime.Today,
+        Modalidad, Estado, Compania, Grupo, Desde, Hasta)
+        .Where(c => string.IsNullOrWhiteSpace(buscar) || c.Id.ToString().Contains(buscar.Trim().TrimStart('#')) ||
+            (c.NombreCliente?.Contains(buscar.Trim(), StringComparison.OrdinalIgnoreCase) ?? false))
+        .OrderByDescending(c => c.FechaCreacion).ThenByDescending(c => c.Id).ToList();
+
+    private void PrimeraPagina() => pagina = 1;
+    private void CambiarFiltro(string clave, string? valor) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(clave, valor));
+    private static string RutaFicha(Contrato contrato) =>
+        $"/contratos/{(contrato.Tipo == "telefonia" ? "telefonia" : contrato.Tipo == "alarma" ? "alarmas" : "energia")}?id={contrato.Id}";
+}

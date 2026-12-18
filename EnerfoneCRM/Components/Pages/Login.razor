@@ -3,27 +3,33 @@
 @using EnerfoneCRM.Models
 @using EnerfoneCRM.Services
 @inject AuthService AuthService
-@inject ConfiguracionService ConfiguracionService
-@inject AparienciaService AparienciaService
+@inject AuthService AuthService
 @inject NavigationManager Navigation
 @rendermode InteractiveServer
 
 <PageTitle>Voltia Solutions</PageTitle>
 
-<main class="login-page" data-theme="@AparienciaService.PaletaActual" style="@AparienciaService.VariablesCss">
-    <section class="login-card">
-        <div class="login-brand">
-            <img id="login-brand-logo" src="VoltiaSolutions.jpeg?v=3" alt="Logo Voltia Solutions" class="login-brand-logo" />
+<main class="login-page">
+    <section class="login-visual">
+        <img class="login-visual-escena" src="login-escena.svg?v=1" alt="" />
+        <div class="login-visual-marca">
+            <img src="voltia-logo-dark.png?v=1" alt="Logo Voltia Solutions" />
         </div>
+    </section>
 
+    <section class="login-panel">
         <div class="login-form">
+            <img class="login-logo-movil" src="voltia-logo.png?v=1" alt="Logo Voltia Solutions" />
+            <h1>Iniciar sesión</h1>
+            <p class="login-sub">Accede a tu cuenta de Voltia Solutions</p>
+
             <EditForm Model="@loginModel" OnValidSubmit="@HandleLogin">
                         <DataAnnotationsValidator />
 
                         @if (sesionExpirada)
                         {
                             <div class="alert alert-warning" role="alert">
-                                <i class="bi bi-clock-history me-2"></i>Tu sesión ha expirado por inactividad. Por favor, inicia sesión nuevamente.
+                                Tu sesión ha expirado por inactividad. Por favor, inicia sesión nuevamente.
                             </div>
                         }
 
@@ -35,37 +41,39 @@
                         }
 
                         <div class="mb-3">
-                            <label for="usuario" class="form-label">Nombre de Usuario</label>
-                            <InputText id="usuario" class="form-control" @bind-Value="loginModel.Usuario" placeholder="usuario" />
+                            <label for="usuario" class="form-label">Nombre de usuario</label>
+                            <InputText id="usuario" class="form-control" @bind-Value="loginModel.Usuario" placeholder="usuario" autocomplete="username" />
                             <ValidationMessage For="@(() => loginModel.Usuario)" />
                         </div>
 
                         <div class="mb-3">
                             <label for="password" class="form-label">Contraseña</label>
-                            <InputText id="password" type="password" class="form-control" @bind-Value="loginModel.Password" placeholder="••••••••" />
+                            <InputText id="password" type="password" class="form-control" @bind-Value="loginModel.Password" placeholder="••••••••" autocomplete="current-password" />
                             <ValidationMessage For="@(() => loginModel.Password)" />
                         </div>
 
-                        <div class="mb-3 form-check">
+                        <div class="mb-4 form-check">
                             <InputCheckbox id="recordarme" class="form-check-input" @bind-Value="loginModel.RecordarMe" />
                             <label class="form-check-label" for="recordarme">
                                 Recordarme
                             </label>
                         </div>
 
-                        <button type="submit" class="btn btn-primary w-100 mb-3" disabled="@cargando">
+                        <button type="submit" class="btn btn-primary" disabled="@cargando">
                             @if (cargando)
                             {
-                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                                 <span>Iniciando sesión...</span>
                             }
                             else
                             {
-                                <span>Iniciar Sesión</span>
+                                <EnerfoneCRM.Components.Shared.LucideIcon Name="lock" />
+                                <span>Iniciar sesión</span>
                             }
                         </button>
 
             </EditForm>
+            <p class="login-nota">Acceso reservado a usuarios autorizados de Voltia Solutions.</p>
         </div>
     </section>
 </main>
@@ -90,8 +98,7 @@
     {
         sesionExpirada = Expired == "true";
         returnUrl = ReturnUrl;
-        
-        await CargarLogoAsync();
+
         await CargarCredencialesGuardadasAsync();
     }
 
@@ -112,23 +119,6 @@
         catch (Exception ex)
         {
             Console.WriteLine($"[LOGIN] Error al cargar credenciales: {ex.Message}");
-        }
-    }
-
-    private async Task CargarLogoAsync()
-    {
-        try
-        {
-            var configuracion = await ConfiguracionService.ObtenerConfiguracionAsync();
-            AparienciaService.Aplicar(
-                configuracion?.TemaVisual,
-                configuracion?.TemaColorAcento,
-                configuracion?.TemaColorBarra,
-                configuracion?.TemaColorFondo);
-        }
-        catch (Exception)
-        {
-            AparienciaService.Aplicar(AparienciaService.PaletaPredeterminada);
         }
     }
 
@@ -182,11 +172,3 @@
         }
     }
 }
-
-<style>
-    .login-brand-logo {
-        width: min(100%, 360px);
-        max-height: 320px;
-        object-fit: contain;
-    }
-</style>

@@ -151,7 +151,6 @@ public class AuthService
                         ExcluirLogAcceso = true
                     };
                     _empresaContext.Establecer(0, true);
-                    await _jsRuntime.InvokeVoidAsync("voltiaApariencia.establecerModo", "superadmin");
                     if (sesion.EmpresaId > 0)
                     {
                         await using var empresas = _dbContextProvider.CreateDbContext();
@@ -175,7 +174,6 @@ public class AuthService
                         await context.Empresas.AnyAsync(empresa => empresa.Id == _usuarioActual.EmpresaId && empresa.Activa))
                     {
                         _empresaContext.Establecer(_usuarioActual.EmpresaId);
-                        await _jsRuntime.InvokeVoidAsync("voltiaApariencia.establecerModo", "empresa");
                         await CargarTipoProveedorAsync(_usuarioActual, context);
                         Console.WriteLine($"[AUTH] Usuario restaurado de sesión: {_usuarioActual.NombreUsuario}");
                         NotificarCambioAutenticacion();
@@ -304,7 +302,6 @@ public class AuthService
         {
             if (_usuarioActual != null)
             {
-                await _jsRuntime.InvokeVoidAsync("voltiaApariencia.establecerModo", EsSuperAdmin ? "superadmin" : "empresa");
                 // Siempre guardar en SessionStorage
                 var token = _sessionProtector.Protect(JsonSerializer.Serialize(new SesionProtegida(
                     _usuarioActual.Id, EmpresaId, DateTime.UtcNow.Add(recordarMe ? TimeSpan.FromDays(30) : TimeSpan.FromHours(12)))));
@@ -343,7 +340,6 @@ public class AuthService
             await _localStorage.RemoveItemAsync("sesionProtegida");
             await using var module = await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/empresa-session.js");
             await module.InvokeVoidAsync("eliminar");
-            await _jsRuntime.InvokeVoidAsync("voltiaApariencia.limpiar");
             // NO limpiar las credenciales guardadas (recordar_usuario y recordar_password)
             // para que persistan incluso después del logout
         }

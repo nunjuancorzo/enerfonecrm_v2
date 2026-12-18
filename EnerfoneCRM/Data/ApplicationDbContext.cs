@@ -66,6 +66,10 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<RenovacionesConfiguracion>().Property(c => c.EmpresaId).ValueGeneratedNever();
         modelBuilder.Entity<NotificacionRenovaciones>()
             .HasIndex(n => new { n.EmpresaId, n.UsuarioId }).IsUnique();
+        modelBuilder.Entity<LecturaAvisosContratos>()
+            .HasIndex(n => new { n.EmpresaId, n.UsuarioId }).IsUnique();
+        modelBuilder.Entity<LecturaAvisosContratos>()
+            .Property(n => n.ContratosVistos).IsConcurrencyToken();
         modelBuilder.Entity<HistoricoLiquidacion>().Property(l => l.Estado).IsConcurrencyToken();
         modelBuilder.Entity<HistoricoLiquidacion>().Property(l => l.TotalComisiones).IsConcurrencyToken();
         modelBuilder.Entity<Usuario>().HasIndex(usuario => usuario.NombreUsuario).IsUnique();
